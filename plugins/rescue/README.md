@@ -7,7 +7,7 @@ It never reads, blocks or rewrites a prompt you type.
 
 1. Listens for `session.execution.failed` (plus compaction and Stop events).
 2. Classifies the error: quota, overload, transport, missing model, provider, refusal, stopped, other.
-3. Puts the failed model on a cooldown (quota 5 min, overload 5 min, transport 30 s, missing 24 h), doubling it up to 30 min when the same model fails again within half an hour. Only an account-level limit also cools the whole provider; a daily cap cools it until midnight UTC.
+3. Puts the failed model on a cooldown (quota 5 min, overload 5 min, transport 30 s, missing 24 h), doubling it up to 30 min when the same model fails again within half an hour. Only an account-level limit also cools the whole provider; a daily cap cools it until midnight UTC. If two models from the same provider fail within 5 minutes, the whole provider is cooled briefly (2 min for transport, 5 min for quota/overload) so rescue moves to an independent provider instead of bouncing between two failing models.
 4. Decides whether switching is allowed: global **Fallback** switch, overridden per chat by `/rescue hold`.
 5. **Fallback ON:** picks the next healthy model from the chat's order (its own `/rescue order` first, then the global `FALLBACKS` list, minus its `avoid` list), switches with `session.switchModel`, posts one short notice, and sends a Continue after 2 s.
    **Fallback OFF:** keeps the chat on its current model, retries it after the cooldown (up to 5 times), and sends a help request to the rescue chat after 3 failed retries. The help request asks that chat to diagnose the real cause and put three choices to you: retry the same model, switch to one of the best available models, or keep waiting. It never moves the chat by itself while fallback is off.
@@ -83,13 +83,13 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 - OpenCode's "Free usage limit reached" is a **per-chat** allowance: it cools the whole OpenCode lane for that chat only, 60 minutes, doubling up to 240 minutes if the chat re-walls within 3 hours.
 - A provider-wide daily cap (OpenRouter `free-models-per-day`, `requires more credits`) cools the whole provider until midnight UTC.
 - The report threshold counts **episodes, not retries**: identical failures for the same model within 5 minutes count once, including across chats.
-- A per-model queue limit (NVIDIA `queue max_wait_ms limit reached`, HTTP 429/503) is classified as **overload**, not a quota wall, and cools only that model.
+- A per-model queue limit (NVIDIA `queue max_wait_ms limit reached`, HTTP 429/503) is classified as **overload**, not a quota wall, and cools that model. A header timeout (`Timed out waiting for response headers`) is classified as **transport**. If another model from the same provider failed in the last 5 minutes, the provider as a whole is cooled too (2 min transport / 5 min quota or overload).
 - If every candidate is already cooling, fallback ON still switches to the one that expires soonest.
 - A hard wall (daily cap, missing/disabled model) is always acted on, even after the 3-switch budget is spent.
 
 ## Tests
 
-`bun test engine.test.ts` — 39 tests, 150 assertions.
+`bun test engine.test.ts` — 41 tests, 156 assertions.
 
 Desktop button bundle: `gui-src` builds `gui-experimental.cjs` (Vite + Solid).
 

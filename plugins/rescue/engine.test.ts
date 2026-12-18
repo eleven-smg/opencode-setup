@@ -118,6 +118,12 @@ describe("error classification", () => {
     expect(result.recoverable).toBe(true)
   })
 
+  test("timed-out response headers are a transport failure", () => {
+    const result = classifyError({ type: "provider.transport", message: "Timed out waiting for response headers" })
+    expect(result.kind).toBe("transport")
+    expect(result.recoverable).toBe(true)
+  })
+
   test("canonicalizes NVIDIA's upstream model ID", () => {
     const result = canonicalRef({ providerID: "nvidia", id: "moonshotai/kimi-k3.1-pro" }, available())
     expect(fmt(result!)).toBe("nvidia/kimi-k3.1-pro")
@@ -345,6 +351,32 @@ describe("rescue engine", () => {
     const second = f.shared.models.get("nvidia/kimi-k3.1-pro")! - Date.now()
     expect(first).toBeGreaterThan(4 * 60_000)
     expect(second).toBeGreaterThan(first + 60_000)
+  })
+
+  test("two NVIDIA models failing within five minutes cool NVIDIA and move to OpenCode", async () => {
+    const f = fixture()
+    chat(f, "ses_nk", { providerID: "nvidia", id: "moonshotai/kimi-k3.1-pro" })
+    chat(f, "ses_ng", { providerID: "nvidia", id: "glm-5.3-flash" })
+
+    await f.engine.onEvent(
+      failed("nk", "ses_nk", {
+        type: "provider.transport",
+        message: "ECONNRESET: The socket connection was closed unexpectedly.",
+      }),
+    )
+    await sleep(10)
+    expect(fmt(f.switches[0].model)).toBe("nvidia/glm-5.3-flash")
+    expect(f.shared.providers.has("nvidia")).toBe(false)
+
+    await f.engine.onEvent(
+      failed("ng", "ses_ng", {
+        type: "provider.transport",
+        message: "Timed out waiting for response headers",
+      }),
+    )
+    await sleep(10)
+    expect(f.shared.providers.get("nvidia")! - Date.now()).toBeGreaterThan(90_000)
+    expect(fmt(f.switches[1].model)).toBe("opencode/deepseek-v4.1-flash-free")
   })
 
   test("a non-owning instance does not consume the failure before the owning one", async () => {

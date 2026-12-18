@@ -863,9 +863,11 @@ export class RescueEngine {
       }
       const until = now + cooldown
       appliedCooldown = cooldown
-      // Only an account-level limit justifies cooling a whole provider.
-      // NVIDIA's 429/503 are per-model queue limits: a busy Kimi says nothing
-      // about Nemotron or Mistral, so those must stay usable.
+      // Only an account-level limit or a provider-wide episode justifies cooling
+      // a whole provider. NVIDIA's single 429/503 is per-model queue pressure: a
+      // busy Kimi says nothing about Nemotron or Mistral, so those stay usable
+      // unless a second model from the same provider also fails within five
+      // minutes.
       const accountWide = failure.kind === "quota" && hardWall
       if (current.providerID === "opencode") {
         // A fresh chat was verified to answer while this chat was walled, so the
@@ -876,6 +878,20 @@ export class RescueEngine {
       } else {
         this.shared.models.set(fmt(current), until)
         if (failure.kind === "quota" && accountWide) this.shared.providers.set(current.providerID, until)
+        // On 2026-12-18 NVIDIA reset, timed out and rate-limited both Kimi and
+        // GLM inside the same half hour. Cooling each model separately made
+        // rescue bounce between the two NVIDIA lanes instead of moving to the
+        // independent OpenCode lane, so two models failing within five minutes
+        // cool the whole provider briefly.
+        const siblingFailed = FALLBACKS.some((ref) => {
+          if (ref.providerID !== current.providerID || fmt(ref) === fmt(current)) return false
+          const other = this.shared.lastFailures.get(fmt(ref))
+          return !!other && now - other.at <= 5 * 60_000
+        })
+        if (siblingFailed) {
+          const providerCooldown = failure.kind === "quota" || failure.kind === "overload" ? 5 * 60_000 : 2 * 60_000
+          this.shared.providers.set(current.providerID, Math.max(until, now + providerCooldown))
+        }
       }
     }
 

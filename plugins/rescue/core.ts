@@ -122,7 +122,7 @@ export function classifyError(error: any): Failure {
   ) {
     return { kind: "missing", recoverable: true, message, retryAfterMs }
   }
-  if (/econnreset|econnrefused|etimedout|socket|dead connection|network|transport|fetch failed|connection.*closed|unable to connect/.test(text)) {
+  if (/econnreset|econnrefused|etimedout|timed out|timeout|socket|dead connection|network|transport|fetch failed|connection.*closed|unable to connect/.test(text)) {
     return { kind: "transport", recoverable: true, message, retryAfterMs }
   }
   if (status === 502 || status === 503 || status === 504 || /overload|temporarily unavailable|service unavailable|provider.internal/.test(text)) {
