@@ -46,12 +46,15 @@ export const SHORT_NAMES: Record<string, Ref> = {
 //              undefined = follow the global switch.
 //   avoid    - models this chat must never move to.
 //   order    - this chat's own preference order, tried before the global list.
+//   retryForever - when fallback is off, never stop retrying this chat's own model
+//                  after 5 failed retries.
 export type ChatPolicy = {
   fallback?: boolean
   /** Legacy spelling from the first build: true meant fallback is off. */
   hold?: boolean
   avoid?: Ref[]
   order?: Ref[]
+  retryForever?: boolean
 }
 
 export function resolveRef(text: string): Ref | null {

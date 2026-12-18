@@ -379,6 +379,28 @@ describe("rescue engine", () => {
     expect(fmt(f.switches[1].model)).toBe("opencode/deepseek-v4.1-flash-free")
   })
 
+  test("retryForever keeps a held chat retrying its own model past five failures", async () => {
+    const f = fixture()
+    f.shared.policies.set("ses_hold", { fallback: false, retryForever: true })
+    chat(f, "ses_hold", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+
+    for (let i = 1; i <= 5; i++) {
+      await f.engine.onEvent(failed("hold-" + i, "ses_hold", { status: 429, message: "Too Many Requests" }))
+      const pending = f.shared.pending.get("ses_hold")
+      if (i < 5 && pending) {
+        clearTimeout(pending.timer)
+        f.shared.pending.delete("ses_hold")
+      }
+      if (i === 5) expect(pending).toBeDefined()
+    }
+
+    expect(f.synthetic.some((x) => /stopped retrying/.test(x.text))).toBe(false)
+    expect(f.infos.get("ses_hold").model).toEqual({ providerID: "nvidia", id: "kimi-k3.1-pro" })
+    const pending = f.shared.pending.get("ses_hold")
+    if (pending) clearTimeout(pending.timer)
+    f.shared.pending.delete("ses_hold")
+  })
+
   test("a non-owning instance does not consume the failure before the owning one", async () => {
     const owner = fixture()
     chat(owner, "ses_owned", { providerID: "opencode", id: "deepseek-v4.1-flash-free" })

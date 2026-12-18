@@ -75,6 +75,7 @@ function normalizePolicy(value: any): ChatPolicy {
   if (avoid.length) policy.avoid = avoid
   const order = refsFrom(Array.isArray(value?.order) ? value.order.map(String) : []).refs
   if (order.length) policy.order = order
+  if (value?.retryForever === true) policy.retryForever = true
   return policy
 }
 
@@ -91,6 +92,7 @@ function policyText(policy: ChatPolicy, globalFallback = true): string {
   parts.push("fallback: " + fallback)
   parts.push("avoid: " + (policy.avoid?.length ? policy.avoid.map(fmt).join(", ") : "none"))
   parts.push("order: " + (policy.order?.length ? policy.order.map(fmt).join(" -> ") : "global list"))
+  if (policy.retryForever) parts.push("retry: always (this chat)")
   return parts.join("; ")
 }
 
@@ -287,7 +289,11 @@ export class RescueEngine {
   }
 
   private setPolicy(sessionID: string, policy: ChatPolicy) {
-    const empty = typeof policy.fallback !== "boolean" && !policy.avoid?.length && !policy.order?.length
+    const empty =
+      typeof policy.fallback !== "boolean" &&
+      !policy.avoid?.length &&
+      !policy.order?.length &&
+      policy.retryForever !== true
     if (empty) this.shared.policies.delete(sessionID)
     else this.shared.policies.set(sessionID, policy)
   }
@@ -945,7 +951,7 @@ export class RescueEngine {
         ).catch(() => {})
         await this.askForHelp(sessionID, directory, info, current, failure, count, available)
       }
-      if (count >= 5) {
+      if (count >= 5 && policy.retryForever !== true) {
         await this.ctx.session.synthetic(
           {
             sessionID,
