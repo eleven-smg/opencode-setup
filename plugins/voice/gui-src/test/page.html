@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>RUNNING</title>
+    <style>
+      body { background: #111418; color: #e5e7eb; font: 14px/1.6 system-ui, sans-serif; margin: 0; padding: 24px; }
+      .pass { color: #4ade80; }
+      .fail { color: #f87171; font-weight: 700; }
+      #out { max-width: 900px; margin-bottom: 140px; }
+      #composer { position: fixed; bottom: 40px; left: 40px; right: 40px; height: 80px; border: 1px solid #3f4750; border-radius: 12px; background: #1a1e24; }
+      #send { position: absolute; right: 12px; bottom: 12px; width: 32px; height: 32px; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Voice button harness</h1>
+    <p>Real <code>gui.tsx</code>, fake host, scripted speech replies. The microphone button should appear just left of the send arrow below.</p>
+    <div id="out"></div>
+    <div id="composer"><button id="send" aria-label="Send" title="Send">&nearr;</button></div>
+    <div id="slot"></div>
+    <script src="./harness.js"></script>
+  </body>
+</html>

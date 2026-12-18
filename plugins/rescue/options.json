@@ -1,0 +1,8 @@
+﻿{
+  "reportSessionID": "",
+  "reportDirectory": "",
+  "failureThreshold": 3,
+  "continueDelayMs": 2000,
+  "maxRecoveriesPerSession": 3,
+  "fallbackEnabled": true
+}

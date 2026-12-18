@@ -1,0 +1,305 @@
+﻿{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "browse": {
+        "type": "local",
+        "command": [
+          "__HOME__\\.local\\bin\\browse.exe",
+          "mcp"
+        ],
+        "cwd": "__HOME__",
+        "pool": true,
+        "environment": {
+          "OPENCODE_BROWSER_RUNTIME": "auto-update"
+        }
+      },
+      "rea": {
+        "type": "local",
+        "command": [
+          "__HOME__\\.local\\node24\\node.exe",
+          "__HOME__\\.local\\node24\\node_modules\\rea-agents\\scripts\\rea.mjs",
+          "mcp"
+        ],
+        "disabled": false
+      }
+    }
+  },
+  "providers": {
+    "nvidia": {
+      "models": {
+        "kimi-k3.1-pro": {
+          "modelID": "moonshotai/kimi-k3.1-pro",
+          "name": "Kimi K3.1 Pro"
+        },
+        "minimax-m3.1-flash": {
+          "modelID": "minimaxai/minimax-m3.1-flash",
+          "name": "MiniMax M3.1 Flash"
+        },
+        "mistral-large-4-1t-a52b": {
+          "modelID": "mistralai/mistral-large-4-1t-a52b",
+          "name": "Mistral Large 4",
+          "disabled": true
+        },
+        "nemotron-3-ultra-550b-a55b": {
+          "modelID": "nvidia/nemotron-3-ultra-550b-a55b",
+          "name": "Nemotron 3 Ultra 550B"
+        },
+        "nemotron-3.5-lightning-30b-a3b": {
+          "modelID": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "name": "Nemotron 3.5 Lightning 30B"
+        },
+        "nemotron-3-nano-omni-30b-a3b-reasoning": {
+          "modelID": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+          "name": "Nemotron 3 Nano Omni 30B"
+        },
+        "nemotron-3.5-bolt-e4b": {
+          "modelID": "nvidia/nemotron-3.5-bolt-e4b",
+          "name": "Nemotron 3.5 Bolt E4B"
+        },
+        "nemotron-3.5-super-vl-120b-a12b": {
+          "modelID": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "name": "Nemotron 3.5 Super VL 120B"
+        },
+        "cosmos-reason2-8b": {
+          "modelID": "nvidia/cosmos-reason2-8b",
+          "name": "Cosmos Reason2 8B",
+          "disabled": true
+        },
+        "laguna-xs-2.1": {
+          "modelID": "poolside/laguna-xs-2.1",
+          "name": "Laguna XS 2.1"
+        },
+        "step-5-preview": {
+          "modelID": "stepfun-ai/step-5-preview",
+          "name": "Step 5 Preview"
+        },
+        "glm-5.3-flash": {
+          "modelID": "z-ai/glm-5.3-flash",
+          "name": "GLM 5.3 Flash"
+        },
+        "gemma-3-12b-it": {
+          "modelID": "google/gemma-3-12b-it",
+          "name": "Gemma 3 12B",
+          "disabled": true
+        },
+        "gemma-3-4b-it": {
+          "modelID": "google/gemma-3-4b-it",
+          "name": "Gemma 3 4B",
+          "disabled": true
+        },
+        "starcoder2-15b": {
+          "modelID": "bigcode/starcoder2-15b",
+          "name": "StarCoder2 15B",
+          "disabled": true
+        }
+      }
+    },
+    "oneai": {
+      "name": "One AI API Key",
+      "env": [
+        "ONEAIAPIKEY_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.oneaiapikey.com/v1",
+        "apiKey": "{file:~/.config/opencode/.secrets/oneai-key}"
+      },
+      "models": {
+        "beam-1-0-free": {
+          "modelID": "beam-1-0:free",
+          "name": "Beam 1.0 (free)"
+        },
+        "dealignai-deepseek-v4.1-flash-uncensored-fp8-free": {
+          "modelID": "dealignai-deepseek-v4.1-flash-uncensored-fp8:free",
+          "name": "DeepSeek V4.1 Flash Uncensored (free)"
+        },
+        "dealignai-glm-5.3-flash-uncensored-fp8-free": {
+          "modelID": "dealignai-glm-5.3-flash-uncensored-fp8:free",
+          "name": "GLM 5.3 Flash Uncensored (free)"
+        },
+        "dealignai-glm-5.3-uncensored-fp8-free": {
+          "modelID": "dealignai-glm-5.3-uncensored-fp8:free",
+          "name": "GLM 5.3 Uncensored (free)"
+        },
+        "deepseek-deepseek-v4.1-flash-free": {
+          "modelID": "deepseek-deepseek-v4.1-flash:free",
+          "name": "DeepSeek V4.1 Flash (free)"
+        },
+        "deepseek-v4-flash-0731-1-free": {
+          "modelID": "deepseek-v4-flash-0731-1:free",
+          "name": "DeepSeek V4 Flash 0731 (free)"
+        },
+        "ernie-5.5-flash-preview-2-free": {
+          "modelID": "ernie-5.5-flash-preview-2:free",
+          "name": "ERNIE 5.5 Flash Preview 2 (free)"
+        },
+        "ernie-5.5-flash-preview-free": {
+          "modelID": "ernie-5.5-flash-preview:free",
+          "name": "ERNIE 5.5 Flash Preview (free)"
+        },
+        "flint-v1.0-2-free": {
+          "modelID": "flint-v1.0-2:free",
+          "name": "Flint v1.0 (free)"
+        },
+        "glm-4.6v-flash-free": {
+          "modelID": "glm-4.6v-flash:free",
+          "name": "GLM 4.6V Flash (free)"
+        },
+        "glm-4.7-flash-free": {
+          "modelID": "glm-4.7-flash:free",
+          "name": "GLM 4.7 Flash (free)"
+        },
+        "gpt-6-luna-free": {
+          "modelID": "gpt-6-luna:free",
+          "name": "GPT-6 Luna (free)"
+        },
+        "hy4-flash-free": {
+          "modelID": "hy4-flash:free",
+          "name": "HY4 Flash (free)"
+        },
+        "laguna-xs-2.1-free": {
+          "modelID": "laguna-xs-2.1:free",
+          "name": "Laguna XS 2.1 (free)"
+        },
+        "lfm-3-1-7b-free": {
+          "modelID": "lfm-3-1-7b:free",
+          "name": "LFM 3.1 7B (free)"
+        },
+        "longcat-2.5-free": {
+          "modelID": "longcat-2.5:free",
+          "name": "LongCat 2.5 (free)"
+        },
+        "minimaxai-minimax-m3-1-flash-free": {
+          "modelID": "minimaxai-minimax-m3-1-flash:free",
+          "name": "MiniMax M3.1 Flash (free)"
+        },
+        "moonshotai-kimi-k3.1-pro-free": {
+          "modelID": "moonshotai-kimi-k3.1-pro:free",
+          "name": "Kimi K3.1 Pro (free)"
+        },
+        "nemotron-3-5-lightning-1-free": {
+          "modelID": "nemotron-3-5-lightning-1:free",
+          "name": "Nemotron 3.5 Lightning (2) (free)"
+        },
+        "nemotron-3-5-lightning-free": {
+          "modelID": "nemotron-3-5-lightning:free",
+          "name": "Nemotron 3.5 Lightning (free)"
+        },
+        "nemotron-3-nano-omni-30b-a3b-reasoning-1-free": {
+          "modelID": "nemotron-3-nano-omni-30b-a3b-reasoning-1:free",
+          "name": "Nemotron 3 Nano Omni 30B (2) (free)"
+        },
+        "nemotron-3-nano-omni-30b-a3b-reasoning-free": {
+          "modelID": "nemotron-3-nano-omni-30b-a3b-reasoning:free",
+          "name": "Nemotron 3 Nano Omni 30B (free)"
+        },
+        "nemotron-3.5-super-vl-2-free": {
+          "modelID": "nemotron-3.5-super-vl-2:free",
+          "name": "Nemotron 3.5 Super VL (2) (free)"
+        },
+        "nemotron-3.5-super-vl-free": {
+          "modelID": "nemotron-3.5-super-vl:free",
+          "name": "Nemotron 3.5 Super VL (free)"
+        },
+        "nvidia-deepseek-v4-1-flash-free": {
+          "modelID": "nvidia-deepseek-v4-1-flash:free",
+          "name": "DeepSeek V4.1 Flash (NVIDIA) (free)"
+        },
+        "nvidia-nemotron-3-ultra-550b-a55b-1-free": {
+          "modelID": "nvidia-nemotron-3-ultra-550b-a55b-1:free",
+          "name": "Nemotron 3 Ultra 550B (2) (free)"
+        },
+        "nvidia-nemotron-3-ultra-550b-a55b-3-free": {
+          "modelID": "nvidia-nemotron-3-ultra-550b-a55b-3:free",
+          "name": "Nemotron 3 Ultra 550B (3) (free)"
+        },
+        "nvidia-nemotron-3-ultra-550b-a55b-free": {
+          "modelID": "nvidia-nemotron-3-ultra-550b-a55b:free",
+          "name": "Nemotron 3 Ultra 550B (free)"
+        },
+        "qwen-qwen3.8-27b-free": {
+          "modelID": "qwen-qwen3.8-27b:free",
+          "name": "Qwen 3.8 27B (free)"
+        },
+        "qwen3.8-27b-uncensored-free": {
+          "modelID": "qwen3.8-27b-uncensored:free",
+          "name": "Qwen 3.8 27B Uncensored (free)"
+        },
+        "solar-mini4-free": {
+          "modelID": "solar-mini4:free",
+          "name": "Solar Mini 4 (free)"
+        },
+        "step-5-free": {
+          "modelID": "step-5:free",
+          "name": "Step 5 (free)"
+        },
+        "stepaudio-3-chat-preview-free": {
+          "modelID": "stepaudio-3-chat-preview:free",
+          "name": "StepAudio 3 Chat Preview (free)"
+        },
+        "z-ai-glm-5.3-flash-free": {
+          "modelID": "z-ai-glm-5.3-flash:free",
+          "name": "GLM 5.3 Flash (free)"
+        },
+        "z-ai-glm-5.3-free": {
+          "modelID": "z-ai-glm-5.3:free",
+          "name": "GLM 5.3 (free)"
+        },
+        "auto": {
+          "modelID": "auto",
+          "name": "Auto router"
+        },
+        "auto-cheap": {
+          "modelID": "auto:cheap",
+          "name": "Auto router (cheap)"
+        },
+        "auto-best": {
+          "modelID": "auto:best",
+          "name": "Auto router (best)"
+        }
+      }
+    },
+    "agentrouter-deepseek": {
+      "name": "AgentRouter (DeepSeek)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://agentrouter.org/v1",
+        "apiKey": "{file:~/.config/opencode/.secrets/agentrouter-key}"
+      },
+      "headers": {
+        "User-Agent": "opencode/0.15.0"
+      },
+      "models": {
+        "deepseek-v4.1-flash": {
+          "modelID": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash (AgentRouter)"
+        }
+      }
+    },
+    "agentrouter-gpt": {
+      "name": "AgentRouter (GPT)",
+      "package": "@opencode/ai/providers/openai-compatible/responses",
+      "settings": {
+        "baseURL": "https://agentrouter.org/v1",
+        "apiKey": "{file:~/.config/opencode/.secrets/agentrouter-key}"
+      },
+      "headers": {
+        "User-Agent": "opencode/0.15.0"
+      },
+      "models": {
+        "gpt-6.2-sol": {
+          "modelID": "gpt-6.2-sol",
+          "name": "GPT-6.2 Sol (AgentRouter)"
+        }
+      }
+    },
+    "openrouter": {
+      "name": "OpenRouter",
+      "package": "@opencode/ai/providers/openrouter",
+      "settings": {
+        "apiKey": "{file:~/.config/opencode/.secrets/openrouter-key}"
+      }
+    }
+  }
+}

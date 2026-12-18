@@ -1,0 +1,14 @@
+{
+  "name": "router-gui-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "^2.4.4",
+    "solid-js": "^1.9.9",
+    "vite": "^7.1.5",
+    "vite-plugin-solid": "^2.11.8"
+  }
+}

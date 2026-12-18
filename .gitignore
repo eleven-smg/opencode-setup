@@ -1,0 +1,14 @@
+node_modules/
+dist/
+gui-src/dist/
+.secrets/
+*.db
+*.db-shm
+*.db-wal
+wg*.conf
+profile.json
+lingling.conf
+*.bak-*
+*.bak-setup-*
+.DS_Store
+Thumbs.db
