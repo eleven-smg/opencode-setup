@@ -4,6 +4,10 @@
 // first-class choices (the tunnel keeps rate limits rare). One AI is used ONLY
 // for the uncensored pool. AgentRouter is never used.
 //
+// Fallback ranking matches Rescue: GLM 5.3 Flash and DeepSeek V4.1 Flash free
+// carry a long plan better than Nemotron 3 Ultra 550B, so Nemotron sits last
+// after Kimi on reasoning and coding instead of taking over a plan.
+//
 // The `fallbacks` list is tried in order when the primary model errors,
 // times out, is rate-limited, or refuses.
 
@@ -23,8 +27,9 @@ export const CATEGORIES: Record<string, { model: Ref; fallbacks: Ref[]; label: s
     label: "hard reasoning / architecture / debugging",
     model: { providerID: "nvidia", id: "kimi-k3.1-pro" },
     fallbacks: [
-      { providerID: "nvidia", id: "nemotron-3-ultra-550b-a55b" },
+      { providerID: "nvidia", id: "glm-5.3-flash" },
       { providerID: "opencode", id: "deepseek-v4.1-flash-free" },
+      { providerID: "nvidia", id: "nemotron-3-ultra-550b-a55b" },
     ],
   },
   coding: {
@@ -32,6 +37,7 @@ export const CATEGORIES: Record<string, { model: Ref; fallbacks: Ref[]; label: s
     model: { providerID: "nvidia", id: "kimi-k3.1-pro" },
     fallbacks: [
       { providerID: "opencode", id: "deepseek-v4.1-flash-free" },
+      { providerID: "nvidia", id: "glm-5.3-flash" },
       { providerID: "nvidia", id: "nemotron-3-ultra-550b-a55b" },
     ],
   },

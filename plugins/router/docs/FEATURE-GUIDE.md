@@ -57,8 +57,8 @@ to the default chain, or wait for the reset. Locks survive app restarts.
 
 | Category | First choice | Fallbacks (in order) |
 | --- | --- | --- |
-| reasoning | `nvidia/kimi-k3.1-pro` | `nemotron-3-ultra`, `opencode/deepseek-v4.1-flash-free` |
-| coding | `nvidia/kimi-k3.1-pro` | `opencode/deepseek-v4.1-flash-free`, `nemotron-3-ultra` |
+| reasoning | `nvidia/kimi-k3.1-pro` | `glm-5.3-flash`, `opencode/deepseek-v4.1-flash-free`, `nemotron-3-ultra` |
+| coding | `nvidia/kimi-k3.1-pro` | `opencode/deepseek-v4.1-flash-free`, `glm-5.3-flash`, `nemotron-3-ultra` |
 | frontend | `nvidia/step-5-preview` | `glm-5.3-flash`, `opencode/mimo-v2.6-flash-free`, `minimax-m3.1-flash` |
 | analysis | `nvidia/nemotron-3-ultra-550b` | `opencode/deepseek-v4.1-flash-free`, `minimax-m3.1-flash` |
 | writing | `nvidia/glm-5.3-flash` | `minimax-m3.1-flash`, `opencode/hy4-flash-free` |
