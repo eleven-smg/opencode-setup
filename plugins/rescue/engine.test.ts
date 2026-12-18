@@ -485,6 +485,39 @@ describe("rescue engine", () => {
     expect(f.prompts.filter((x) => x.metadata?.source === "opencode-rescue-report")).toHaveLength(0)
   })
 
+  test("different NVIDIA congestion errors on one model across chats are one episode and skip NVIDIA", async () => {
+    const f = fixture()
+    chat(f, "ses_e1", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+    chat(f, "ses_e2", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+    chat(f, "ses_e3", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+
+    await f.engine.onEvent(
+      failed("e1", "ses_e1", {
+        status: 503,
+        message: 'router policy class "default" queue max_wait_ms limit reached (current=15000, limit=15000)',
+      }),
+    )
+    await sleep(10)
+    expect(fmt(f.switches[0].model)).toBe("nvidia/glm-5.3-flash")
+
+    await f.engine.onEvent(failed("e2", "ses_e2", { status: 503, message: "Service temporarily overloaded" }))
+    await sleep(10)
+    // The second NVIDIA failure inside ten minutes cools NVIDIA as a whole, so
+    // this chat goes to the independent OpenCode free model, not GLM.
+    expect(fmt(f.switches[1].model)).toBe("opencode/deepseek-v4.1-flash-free")
+    expect(f.shared.failures.count).toBe(1)
+
+    await f.engine.onEvent(
+      failed("e3", "ses_e3", {
+        status: 429,
+        message: 'Provider request failed with HTTP 429: {"status":429,"title":"Too Many Requests"}',
+      }),
+    )
+    await sleep(10)
+    expect(f.shared.failures.count).toBe(1)
+    expect(f.prompts.filter((x) => x.metadata?.source === "opencode-rescue-report")).toHaveLength(0)
+  })
+
   test("a plugin instance from another folder cannot take over the chat", async () => {
     const f = fixture()
     chat(f, "ses_foreign", { providerID: "opencode", id: "deepseek-v4.1-flash-free" }, "C:/other-project")

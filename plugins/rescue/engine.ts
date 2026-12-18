@@ -570,9 +570,19 @@ export class RescueEngine {
     // Dedupe identical failure bursts across chats too: when one upstream model
     // is congested, several chats hit the same error within minutes and that is
     // one outage episode, not one failure per chat.
-    const key = (model ? fmt(model) : "?") + "|" + short(failure.message)
+    // Report episodes group every failure of the same model within ten minutes,
+    // even when the upstream wording changes: NVIDIA's 429, queue 503 and
+    // "Service temporarily overloaded" are one congestion episode, not three
+    // separate failures. Refusals and unknown models still use the exact
+    // message so unrelated problems count separately.
+    const grouped = failure.kind !== "refusal" && !!model
+    const key = (model ? fmt(model) : "?") + (grouped ? "|model-episode" : "|" + short(failure.message))
+    const episodeWindow = grouped ? 10 * 60_000 : 5 * 60_000
     const lastCountedAt = this.shared.lastCounted.get(key) ?? 0
-    if (now - lastCountedAt < 5 * 60_000) return
+    if (now - lastCountedAt < episodeWindow) {
+      this.shared.lastCounted.set(key, now)
+      return
+    }
     this.shared.lastCounted.set(key, now)
     for (const [k, at] of this.shared.lastCounted) {
       if (now - at > 60 * 60_000 || this.shared.lastCounted.size > 500) this.shared.lastCounted.delete(k)
@@ -591,6 +601,7 @@ export class RescueEngine {
     this.cancel(sessionID)
     this.shared.sessions.set(sessionID, newSessionState())
     this.shared.failures = { count: 0, reported: false, entries: [] }
+    this.shared.lastCounted.clear()
     if (sessionID === this.options.reportSessionID) this.shared.reportInFlight = false
 
     const directory = directoryOf(event, this.ctx.location.directory)
@@ -879,16 +890,18 @@ export class RescueEngine {
         this.shared.models.set(fmt(current), until)
         if (failure.kind === "quota" && accountWide) this.shared.providers.set(current.providerID, until)
         // On 2026-12-18 NVIDIA reset, timed out and rate-limited both Kimi and
-        // GLM inside the same half hour. Cooling each model separately made
-        // rescue bounce between the two NVIDIA lanes instead of moving to the
-        // independent OpenCode lane, so two models failing within five minutes
-        // cool the whole provider briefly.
+        // GLM inside the same hour. Cooling each model separately made rescue
+        // bounce between the two NVIDIA lanes instead of moving to the
+        // independent OpenCode lane, so another failure from the same provider
+        // within ten minutes (same model or a sibling) cools the whole provider
+        // briefly.
         const siblingFailed = FALLBACKS.some((ref) => {
           if (ref.providerID !== current.providerID || fmt(ref) === fmt(current)) return false
           const other = this.shared.lastFailures.get(fmt(ref))
-          return !!other && now - other.at <= 5 * 60_000
+          return !!other && now - other.at <= 10 * 60_000
         })
-        if (siblingFailed) {
+        const sameModelRepeated = !!previous && now - previous.at <= 10 * 60_000
+        if (siblingFailed || sameModelRepeated) {
           const providerCooldown = failure.kind === "quota" || failure.kind === "overload" ? 5 * 60_000 : 2 * 60_000
           this.shared.providers.set(current.providerID, Math.max(until, now + providerCooldown))
         }
