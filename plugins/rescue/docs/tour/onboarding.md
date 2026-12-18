@@ -15,7 +15,7 @@ Click the pill. A **Rescue** panel opens with every control as a switch or picke
 ## 2. Everywhere switches
 
 - **Rescue is active** — turn off to pause rescue in every chat.
-- **Automatic model switching** — turn off to stop all model switching everywhere. Every chat then keeps retrying its own model; after 3 failed retries Rescue posts a help request in the rescue chat asking what failed and offering choices (retry, switch, or wait). Turn back on to allow automatic switching.
+- **Automatic model switching** — turn off to stop all model switching everywhere. Every chat then keeps retrying its own model; after 3 failed retries Rescue posts a help request in the rescue chat asking what failed and offering choices (retry, switch, or wait). By default it stops retrying after 5 failures to avoid a loop; a chat marked `retryForever: true` in `policies.json` keeps retrying every ~10 minutes instead (`/rescue status` shows `retry: always (this chat)`). Turn back on to allow automatic switching.
 - **Reset** button — clears all cooldowns and the failure count.
 
 ## 3. This chat switches
