@@ -106,6 +106,13 @@ export function classifyError(error: any): Failure {
   ) {
     return { kind: "refusal", recoverable: false, message, retryAfterMs }
   }
+  // HTTP 415 means the provider rejected the request's content itself (for
+  // example an attachment a text-only model cannot read). The same request
+  // fails the same way on every retry, so it is not a recoverable fault and
+  // must not be looped on a held chat.
+  if (status === 415 || /unsupported media type/.test(text)) {
+    return { kind: "other", recoverable: false, message, retryAfterMs }
+  }
   // NVIDIA's NIM router queue timeout is capacity saturation, not an account
   // quota. It contains "limit reached", so it must be matched before the quota
   // check or it is misreported as a quota wall.

@@ -124,6 +124,12 @@ describe("error classification", () => {
     expect(result.recoverable).toBe(true)
   })
 
+  test("Unsupported Media Type is not retried as a recoverable provider fault", () => {
+    const result = classifyError({ type: "provider.invalid-request", status: 415, message: "Unsupported Media Type" })
+    expect(result.kind).toBe("other")
+    expect(result.recoverable).toBe(false)
+  })
+
   test("canonicalizes NVIDIA's upstream model ID", () => {
     const result = canonicalRef({ providerID: "nvidia", id: "moonshotai/kimi-k3.1-pro" }, available())
     expect(fmt(result!)).toBe("nvidia/kimi-k3.1-pro")
@@ -399,6 +405,21 @@ describe("rescue engine", () => {
     const pending = f.shared.pending.get("ses_hold")
     if (pending) clearTimeout(pending.timer)
     f.shared.pending.delete("ses_hold")
+  })
+
+  test("retryForever does not loop on Unsupported Media Type", async () => {
+    const f = fixture()
+    f.shared.policies.set("ses_hold", { fallback: false, retryForever: true })
+    chat(f, "ses_hold", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+
+    await f.engine.onEvent(
+      failed("hold-415", "ses_hold", { type: "provider.invalid-request", status: 415, message: "Unsupported Media Type" }),
+    )
+    await sleep(10)
+
+    expect(f.shared.pending.has("ses_hold")).toBe(false)
+    expect(f.prompts).toHaveLength(0)
+    expect(f.switches).toHaveLength(0)
   })
 
   test("a non-owning instance does not consume the failure before the owning one", async () => {

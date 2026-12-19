@@ -85,12 +85,13 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 - A provider-wide daily cap (OpenRouter `free-models-per-day`, `requires more credits`) cools the whole provider until midnight UTC.
 - The report threshold counts **episodes, not retries**: for ordinary provider failures, every failure of the same model within 10 minutes counts once even when the wording changes (NVIDIA 429, queue 503 and "Service temporarily overloaded" are one episode); refusals still dedupe by exact message within 5 minutes.
 - A per-model queue limit (NVIDIA `queue max_wait_ms limit reached`, HTTP 429/503) is classified as **overload**, not a quota wall, and cools that model. A header timeout (`Timed out waiting for response headers`) is classified as **transport**. If the same model or a sibling from the same provider failed in the last 10 minutes, the provider as a whole is cooled too (2 min transport / 5 min quota or overload).
+- `HTTP 415 Unsupported Media Type` (`provider.invalid-request`) is not a recoverable fault: the same request (for example an attachment a text-only model cannot read) would be rejected on every retry, so Rescue ignores it and never loops on it — not even on a `retryForever` held chat.
 - If every candidate is already cooling, fallback ON still switches to the one that expires soonest.
 - A hard wall (daily cap, missing/disabled model) is always acted on, even after the 3-switch budget is spent.
 
 ## Tests
 
-`bun test engine.test.ts` — 43 tests, 164 assertions.
+`bun test engine.test.ts` — 45 tests, 169 assertions.
 
 Desktop button bundle: `gui-src` builds `gui-experimental.cjs` (Vite + Solid).
 
