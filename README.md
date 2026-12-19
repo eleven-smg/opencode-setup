@@ -38,6 +38,22 @@ Full details for each plugin are in its own guide:
 - `plugins/voice/README.md` and `plugins/voice/docs/FEATURE-GUIDE.md`
 - `docs/REA.md`
 - `tunnel/README.md`
+- `scripts/hex-model-indicator.ps1` + `scripts/install-hex-model-indicator.ps1` — optional tray icon and short top-center banner naming the active Hex voice model when Ctrl+Alt+M swaps between Nemotron 3.5 ASR and Parakeet Unified English.
+
+## Optional: Hex active-model indicator
+
+Hex does not show which dictation model Ctrl+Alt+M switched to. To show it:
+
+1. Make sure Hex has both models installed (Nemotron 3.5 ASR and Parakeet Unified English) and that **Labs › Model switch shortcut** is on.
+2. In PowerShell, run:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-hex-model-indicator.ps1
+   ```
+   This copies the watcher to `%LOCALAPPDATA%\HexVoiceIndicator`, adds a Startup shortcut, and starts it hidden. A tray icon stays visible; hovering it names the active model.
+3. Press **Ctrl+Alt+M** in Hex. A banner appears at the top of the screen for about 3.5 seconds: green for **Nemotron 3.5 ASR**, blue for **Parakeet Unified English**.
+4. To remove it, run the installer with `-Uninstall`, or right-click the tray icon and choose **Exit**.
+
+Change log: `%LOCALAPPDATA%\HexVoiceIndicator\events.log`.
 
 ## Two flavors
 
