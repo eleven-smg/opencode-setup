@@ -37,8 +37,10 @@ Stored next to the plugin so they survive a restart. Each chat can have:
 
 - `fallback: false` — this chat never switches away; retries its own model and asks for help after 3 failures.
 - `retryForever: true` — with fallback off, keep retrying this chat's own model every ~10 minutes indefinitely instead of stopping after 5 failed retries.
-- `avoid: [Ref]` — models this chat must never be moved to. If the chat is already on an avoided model, the next message moves it to the first allowed model before the turn runs.
-- `order: [Ref]` — this chat's own preference order, tried before the global list.
+- `avoid: [Ref]` - models this chat must never be moved to. If the chat is already on an avoided model, the next message moves it to the first allowed model before the turn runs.
+- `order: [Ref]` - this chat's own preference order, tried before the global list.
+
+Rescue saves `avoid` and `order` as model objects (`{providerID, id}`). On reload it accepts both those saved objects and short names / `provider/model` text, so rules are not lost after a restart or plugin reload.
 
 A missing/disabled model (404) and a hard wall still move even when fallback is off, because waiting cannot fix a model that no longer exists.
 
@@ -81,6 +83,7 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 - A failed compaction is handled separately: it compacts, or starts a clean continuation chat.
 - Content-screened histories are compacted/handed off instead of retried blind. After compacting, the chat **stays on the alternative model**, and a clean-continuation handoff also avoids the refusing model.
 - Only the plugin instance that owns the chat's directory acts.
+- `/rescue retry` and `/rescue use <model>` always send Continue, even when the chat was busy earlier; only a real turn that starts after the manual action suppresses the duplicate Continue.
 - OpenCode's "Free usage limit reached" is a **per-chat** allowance: it cools the whole OpenCode lane for that chat only, 60 minutes, doubling up to 240 minutes if the chat re-walls within 3 hours.
 - A provider-wide daily cap (OpenRouter `free-models-per-day`, `requires more credits`) cools the whole provider until midnight UTC.
 - The report threshold counts **episodes, not retries**: for ordinary provider failures, every failure of the same model within 10 minutes counts once even when the wording changes (NVIDIA 429, queue 503 and "Service temporarily overloaded" are one episode); refusals still dedupe by exact message within 5 minutes.
@@ -91,7 +94,7 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 
 ## Tests
 
-`bun test engine.test.ts` — 45 tests, 169 assertions.
+`bun test engine.test.ts` - 48 tests, 184 assertions.
 
 Desktop button bundle: `gui-src` builds `gui-experimental.cjs` (Vite + Solid).
 

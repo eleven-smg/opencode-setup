@@ -67,13 +67,27 @@ function refsFrom(names: string[]): { refs: Ref[]; unknown: string[] } {
   return { refs, unknown }
 }
 
+function policyRefNames(value: any): string[] {
+  if (!Array.isArray(value)) return []
+  return value.map((item) =>
+    typeof item === "string"
+      ? item
+      : item && typeof item.providerID === "string" && typeof item.id === "string"
+        ? item.providerID + "/" + item.id
+        : String(item),
+  )
+}
+
 function normalizePolicy(value: any): ChatPolicy {
   const policy: ChatPolicy = {}
   if (typeof value?.fallback === "boolean") policy.fallback = value.fallback
   else if (value?.hold === true) policy.fallback = false
-  const avoid = refsFrom(Array.isArray(value?.avoid) ? value.avoid.map(String) : []).refs
+  // policies.json saves avoid/order as Ref objects ({providerID, id}), while
+  // older files and /rescue commands use short names or "provider/model".
+  // Accept both so saved rules are not silently dropped on reload.
+  const avoid = refsFrom(policyRefNames(value?.avoid)).refs
   if (avoid.length) policy.avoid = avoid
-  const order = refsFrom(Array.isArray(value?.order) ? value.order.map(String) : []).refs
+  const order = refsFrom(policyRefNames(value?.order)).refs
   if (order.length) policy.order = order
   if (value?.retryForever === true) policy.retryForever = true
   return policy
@@ -444,7 +458,7 @@ export class RescueEngine {
         this.shared.providers.delete(sessionID + ":" + current.providerID)
       }
     } catch {}
-    this.scheduleContinue(sessionID, directory, 0, 400)
+    this.scheduleContinue(sessionID, directory, Date.now(), 400)
     return "Rescue: retrying this chat on its current model now."
   }
 
@@ -480,7 +494,7 @@ export class RescueEngine {
       { sessionID, text: `Rescue: switched this chat to ${fmt(ref)} on request and continuing.` },
       requestOptions(directory),
     ).catch(() => {})
-    this.scheduleContinue(sessionID, directory, 0, 500)
+    this.scheduleContinue(sessionID, directory, Date.now(), 500)
     return `Rescue: switched this chat to ${fmt(ref)} and continuing.`
   }
 

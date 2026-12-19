@@ -1,4 +1,5 @@
 ﻿import { describe, expect, test } from "bun:test"
+import fs from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { canonicalRef, candidatesFor, classifyError, FALLBACKS, fmt, pickModel, resolveRef } from "./core"
@@ -736,6 +737,68 @@ describe("rescue engine", () => {
     expect(after.chatFallback).toBe(true)
     expect(after.order).toHaveLength(0)
     expect(after.avoid).toHaveLength(0)
+  })
+
+  test("saved object-shaped avoid and order rules survive reload", async () => {
+    const path = process.env.RESCUE_POLICY_PATH!
+    const saved = process.env.RESCUE_POLICY_PATH
+    try {
+      fs.mkdirSync(join(tmpdir(), "opencode"), { recursive: true })
+      fs.writeFileSync(
+        path,
+        JSON.stringify({
+          fallbackEnabled: true,
+          chats: {
+            ses_roundtrip: {
+              fallback: false,
+              retryForever: true,
+              avoid: [{ providerID: "nvidia", id: "nemotron-3-ultra-550b-a55b" }],
+              order: [{ providerID: "nvidia", id: "glm-5.3-flash" }],
+            },
+          },
+        }),
+      )
+      const f = fixture()
+      await f.engine.loadPolicies()
+      const policy = f.engine.policyOf("ses_roundtrip")
+      expect(policy.fallback).toBe(false)
+      expect(policy.retryForever).toBe(true)
+      expect((policy.avoid ?? []).map(fmt)).toEqual(["nvidia/nemotron-3-ultra-550b-a55b"])
+      expect((policy.order ?? []).map(fmt)).toEqual(["nvidia/glm-5.3-flash"])
+      const snap = f.engine.snapshot("ses_roundtrip")
+      expect(snap.avoid).toEqual(["nvidia/nemotron-3-ultra-550b-a55b"])
+      expect(snap.effective[0]).toBe("nvidia/glm-5.3-flash")
+      expect(snap.effective).not.toContain("nvidia/nemotron-3-ultra-550b-a55b")
+    } finally {
+      if (saved) process.env.RESCUE_POLICY_PATH = saved
+      try {
+        fs.rmSync(path, { force: true })
+      } catch {}
+    }
+  })
+
+  test("/rescue retry sends Continue even when the chat was busy earlier", async () => {
+    const f = fixture()
+    chat(f, "ses_retry", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+    const reply = await f.engine.retrySession("ses_retry", "C:/work")
+    expect(reply).toContain("retrying this chat")
+    await sleep(520)
+    const sent = f.prompts.filter((x) => x.metadata?.source === "opencode-rescue-continue")
+    expect(sent).toHaveLength(1)
+    expect(sent[0].text).toBe(CONTINUE_TEXT)
+    expect(sent[0].delivery).toBe("queue")
+  })
+
+  test("/rescue use switches the model and sends Continue on a previously busy chat", async () => {
+    const f = fixture()
+    chat(f, "ses_use", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+    const reply = await f.engine.useModel("ses_use", "C:/work", "openrouter")
+    expect(reply).toContain("openrouter/openrouter/free")
+    expect(fmt(f.switches[0].model)).toBe("openrouter/openrouter/free")
+    await sleep(620)
+    const sent = f.prompts.filter((x) => x.metadata?.source === "opencode-rescue-continue")
+    expect(sent).toHaveLength(1)
+    expect(sent[0].text).toBe(CONTINUE_TEXT)
   })
 })
 
