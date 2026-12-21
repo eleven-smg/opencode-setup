@@ -8,36 +8,52 @@ export type Failure = {
 }
 
 // Ranked by capability at carrying a long, already-planned task forward, not by
-// parameter count and not by which lane has a quota wall. Kimi stays first by
-// preference.
+// parameter count and not by which lane has a quota wall.
 //
-// Nemotron 3 Ultra 550B used to sit second on size alone. On 2026-12-18 it took
-// over "Codepact and Soro-Forge for Dripwave" and closed a 13-day plan with an
-// inconclusive, abrupt answer, so it now sits below the two models that hold a
-// plan better: GLM 5.3 Flash and DeepSeek V4.1 Flash. Being large is not the
-// same as being able to follow a long plan without losing the thread.
-// Mistral Large 4 reached end-of-life on 2026-12-15 and was removed.
+// 2026-12-21: every lane failed in one afternoon (OpenCode "Free usage limit
+// reached", OpenRouter free-models-per-day, NVIDIA Kimi/GLM hanging until the
+// header timeout) and Rescue still tried Kimi first, then GLM, then the walled
+// free lanes, so chats burned their switch budget on dead models. Live probes
+// from this PC the same evening: Qwen 35B, Nemotron 3.5 Lightning 30B, Inkling
+// 2 small and Inkling 2 mini answered in 1-3 s with tool calls; Kimi, GLM, Step
+// 5 and MiniMax M3.1 hung past 45 s. Nemotron 3 Ultra 550B returned HTTP 404
+// (function not found), so it is no longer a fallback at all.
+//
+// Models verified live sit first, strongest first. Kimi and GLM stay right
+// below them so they are still reached when every faster NVIDIA lane is
+// cooling, and move back up by chat order (`/rescue order glm kimi`) whenever
+// they are healthy again. Walled daily lanes come next, and the funded
+// AgentRouter DeepSeek lane is the last resort.
 export const FALLBACKS: Ref[] = [
-  { providerID: "nvidia", id: "kimi-k3.1-pro" },
+  { providerID: "nvidia", id: "qwen/qwen4-35b-a3b" },
+  { providerID: "nvidia", id: "nemotron-3.5-lightning-30b-a3b" },
+  { providerID: "nvidia", id: "thinkingmachines/inkling-2-small" },
+  { providerID: "nvidia", id: "thinkingmachines/inkling-2-mini" },
   { providerID: "nvidia", id: "glm-5.3-flash" },
+  { providerID: "nvidia", id: "kimi-k3.1-pro" },
   { providerID: "opencode", id: "deepseek-v4.1-flash-free" },
-  { providerID: "nvidia", id: "nemotron-3-ultra-550b-a55b" },
-  { providerID: "opencode", id: "mimo-v2.6-flash-free" },
   { providerID: "opencode", id: "nemotron-3.5-lightning-free" },
   { providerID: "openrouter", id: "openrouter/free" },
+  { providerID: "agentrouter-deepseek", id: "deepseek-v4.1-flash" },
 ]
 
 // Short names for /rescue commands, so a chat can be ordered without typing a
-// provider prefix. `nemotron` is the big 550B one; the lightning model has its
-// own name so the two are never confused.
+// provider prefix. `lightning` is NVIDIA's live Nemotron 3.5 Lightning 30B;
+// `lightning-free` is OpenCode's free one. `nemotron` still means the big 550B
+// one so existing avoid rules keep working, even though it is not a fallback.
 export const SHORT_NAMES: Record<string, Ref> = {
-  kimi: { providerID: "nvidia", id: "kimi-k3.1-pro" },
+  qwen: { providerID: "nvidia", id: "qwen/qwen4-35b-a3b" },
+  lightning: { providerID: "nvidia", id: "nemotron-3.5-lightning-30b-a3b" },
+  inkling: { providerID: "nvidia", id: "thinkingmachines/inkling-2-small" },
+  "inkling-mini": { providerID: "nvidia", id: "thinkingmachines/inkling-2-mini" },
   glm: { providerID: "nvidia", id: "glm-5.3-flash" },
+  kimi: { providerID: "nvidia", id: "kimi-k3.1-pro" },
   deepseek: { providerID: "opencode", id: "deepseek-v4.1-flash-free" },
+  "lightning-free": { providerID: "opencode", id: "nemotron-3.5-lightning-free" },
   nemotron: { providerID: "nvidia", id: "nemotron-3-ultra-550b-a55b" },
   mimo: { providerID: "opencode", id: "mimo-v2.6-flash-free" },
-  lightning: { providerID: "opencode", id: "nemotron-3.5-lightning-free" },
   openrouter: { providerID: "openrouter", id: "openrouter/free" },
+  agentrouter: { providerID: "agentrouter-deepseek", id: "deepseek-v4.1-flash" },
 }
 
 // A per-chat override, stored in policies.json:
@@ -61,11 +77,18 @@ export function resolveRef(text: string): Ref | null {
   const raw = String(text ?? "").trim().toLowerCase().replace(/^["']|["']$/g, "")
   if (!raw) return null
   if (SHORT_NAMES[raw]) return SHORT_NAMES[raw]
-  const direct = FALLBACKS.find((ref) => fmt(ref).toLowerCase() === raw)
+  // Recognise the fallback list plus every short-name target, so a model moved
+  // out of the fallback order (Nemotron 3 Ultra returns HTTP 404) still resolves
+  // in saved avoid/order rules and /rescue commands instead of being dropped.
+  const known: Ref[] = [...FALLBACKS]
+  for (const ref of Object.values(SHORT_NAMES)) {
+    if (!known.some((item) => fmt(item) === fmt(ref))) known.push(ref)
+  }
+  const direct = known.find((ref) => fmt(ref).toLowerCase() === raw)
   if (direct) return direct
-  const byId = FALLBACKS.find((ref) => ref.id.toLowerCase() === raw || ref.id.toLowerCase().endsWith("/" + raw))
+  const byId = known.find((ref) => ref.id.toLowerCase() === raw || ref.id.toLowerCase().endsWith("/" + raw))
   if (byId) return byId
-  const byPart = FALLBACKS.find((ref) => fmt(ref).toLowerCase().includes(raw) || ref.id.toLowerCase().includes(raw))
+  const byPart = known.find((ref) => fmt(ref).toLowerCase().includes(raw) || ref.id.toLowerCase().includes(raw))
   if (byPart) return byPart
   const alias = Object.keys(SHORT_NAMES).find((name) => name.startsWith(raw))
   return alias ? SHORT_NAMES[alias] : null
@@ -100,8 +123,21 @@ export function classifyError(error: any): Failure {
   if (/interrupt|abort|cancel|stopped by user|user.stop/.test(text)) {
     return { kind: "stopped", recoverable: false, message, retryAfterMs }
   }
+  // A provider whose content-screening service is down answers 503 "content
+  // safety screening is temporarily unavailable". That is an outage, not a
+  // rejection of the prompt: on 2026-12-21 NVIDIA's Qwen returned it and the
+  // refusal branch compacted the history onto the walled OpenRouter free lane
+  // instead of switching to the next healthy model.
+  const screeningDown =
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    /temporarily unavailable|service unavailable|overloaded/.test(text)
   if (
-    /content safety|content.filter|content_filter|safety screening|content policy|usage policy|policy violation/.test(text) ||
+    (!screeningDown &&
+      /content safety|content.filter|content_filter|safety screening|content policy|usage policy|policy violation/.test(
+        text,
+      )) ||
     error?.finish === "content-filter"
   ) {
     return { kind: "refusal", recoverable: false, message, retryAfterMs }

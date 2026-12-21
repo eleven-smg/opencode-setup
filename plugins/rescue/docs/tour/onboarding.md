@@ -15,7 +15,7 @@ Click the pill. A **Rescue** panel opens with every control as a switch or picke
 ## 2. Everywhere switches
 
 - **Rescue is active** — turn off to pause rescue in every chat.
-- **Automatic model switching** — turn off to stop all model switching everywhere. Every chat then keeps retrying its own model; after 3 failed retries Rescue posts a help request in the rescue chat asking what failed and offering choices (retry, switch, or wait). By default it stops retrying after 5 failures to avoid a loop; a chat marked `retryForever: true` in `policies.json` keeps retrying every ~10 minutes instead (`/rescue status` shows `retry: always (this chat)`). Turn back on to allow automatic switching.
+- **Automatic model switching** — turn off to stop all model switching everywhere. Every chat then keeps retrying its own model; after 3 failed retries Rescue posts a help request in the rescue chat asking what failed and offering choices (retry, switch, or wait). Turn back on to allow automatic switching.
 - **Reset** button — clears all cooldowns and the failure count.
 
 ## 3. This chat switches
@@ -29,14 +29,16 @@ Click the pill. A **Rescue** panel opens with every control as a switch or picke
 
 ## 4. Never switch this chat to
 
-One switch per model: Kimi K3.1 Pro, GLM 5.3 Flash, DeepSeek V4.1 Flash, Nemotron 3 Ultra 550B, MiMo v2.6 Flash, Nemotron 3.5 Lightning, OpenRouter free. Turn a switch on to ban that model for this chat; turn it off to allow it again.
+One switch per short name: Qwen 4 35B, Nemotron 3.5 Lightning 30B (NVIDIA), Inkling 2 Small, Inkling 2 Mini, GLM 5.3 Flash, Kimi K3.1 Pro, DeepSeek V4.1 Flash (OpenCode free), Nemotron 3.5 Lightning (OpenCode free), Nemotron 3 Ultra 550B, MiMo v2.6 Flash, OpenRouter free, AgentRouter DeepSeek V4.1 Flash. Turn a switch on to ban that model for this chat; turn it off to allow it again.
 
 ## 5. Default global order
 
-`kimi` → `glm` → `deepseek` → `nemotron` → `mimo` → `lightning` → `openrouter`
+`qwen` → `lightning` → `inkling` → `inkling-mini` → `glm` → `kimi` → `deepseek` → `lightning-free` → `openrouter` → `agentrouter`
+
+(Nemotron 3 Ultra 550B returned HTTP 404 on 2026-12-21 and MiMo shares the walled OpenCode free quota, so neither is in the order any more; their switches still work for ban rules.)
 
 ## 6. Slash commands still work (optional)
 
 `/rescue status`, `/rescue fallback on|off`, `/rescue hold|off`, `/rescue avoid <model>|off`, `/rescue order <models>|off`, `/rescue retry`, `/rescue use <model>`, `/rescue pause|resume`, `/rescue reset`.
 
-Model short names: `kimi`, `glm`, `deepseek`, `nemotron`, `mimo`, `lightning`, `openrouter`.
+Model short names: `qwen`, `lightning`, `inkling`, `inkling-mini`, `glm`, `kimi`, `deepseek`, `lightning-free`, `nemotron`, `mimo`, `openrouter`, `agentrouter`.

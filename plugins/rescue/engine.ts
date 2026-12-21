@@ -910,18 +910,22 @@ export class RescueEngine {
         this.shared.models.set(fmt(current), until)
         if (failure.kind === "quota" && accountWide) this.shared.providers.set(current.providerID, until)
         // On 2026-12-18 NVIDIA reset, timed out and rate-limited both Kimi and
-        // GLM inside the same hour. Cooling each model separately made rescue
-        // bounce between the two NVIDIA lanes instead of moving to the
-        // independent OpenCode lane, so another failure from the same provider
-        // within ten minutes (same model or a sibling) cools the whole provider
-        // briefly.
+        // GLM inside the same hour. On 2026-12-21 Kimi and GLM hung past 45 s
+        // while Qwen, Nemotron Lightning, Inkling 2 small and Inkling 2 mini
+        // answered in 1-3 s with the same key and no proxy. NVIDIA's pressure
+        // is per model, so a sibling failure only cools the provider when no
+        // other usable fallback model on it is left to move to.
         const siblingFailed = FALLBACKS.some((ref) => {
           if (ref.providerID !== current.providerID || fmt(ref) === fmt(current)) return false
           const other = this.shared.lastFailures.get(fmt(ref))
           return !!other && now - other.at <= 10 * 60_000
         })
-        const sameModelRepeated = !!previous && now - previous.at <= 10 * 60_000
-        if (siblingFailed || sameModelRepeated) {
+        const providerHasHealthySibling = FALLBACKS.some((ref) => {
+          if (ref.providerID !== current.providerID || fmt(ref) === fmt(current)) return false
+          if (!availableRef(ref, available)) return false
+          return Math.max(this.shared.models.get(fmt(ref)) ?? 0, this.shared.providers.get(fmt(ref)) ?? 0) <= now
+        })
+        if (siblingFailed && !providerHasHealthySibling) {
           const providerCooldown = failure.kind === "quota" || failure.kind === "overload" ? 5 * 60_000 : 2 * 60_000
           this.shared.providers.set(current.providerID, Math.max(until, now + providerCooldown))
         }

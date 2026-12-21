@@ -1,4 +1,4 @@
-﻿import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import fs from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -110,6 +110,22 @@ describe("error classification", () => {
     expect(classifyError({ type: "provider.invalid-request", message: "input rejected by content safety screening" }).kind).toBe("refusal")
   })
 
+  test("a content-screening outage is overload, not a refusal", () => {
+    const down = classifyError({
+      type: "provider.internal",
+      status: 503,
+      message: "content safety screening is temporarily unavailable",
+    })
+    expect(down.kind).toBe("overload")
+    expect(down.recoverable).toBe(true)
+    const unavailable = classifyError({
+      type: "provider.internal",
+      status: 503,
+      message: "Service temporarily overloaded",
+    })
+    expect(unavailable.kind).toBe("overload")
+  })
+
   test("NVIDIA queue timeout is overload, not a quota wall", () => {
     const result = classifyError({
       status: 503,
@@ -146,19 +162,19 @@ describe("rescue engine", () => {
 
     await f.engine.onEvent(failed("evt1", "ses_a", { status: 429, message: "Too many requests", retryAfterMs: 77_995_000 }))
     await sleep(10)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/kimi-k3.1-pro")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
     expect(f.prompts[0].text).toBe(CONTINUE_TEXT)
-    expect(f.synthetic.some((x) => x.text === "Recovered: opencode/deepseek-v4.1-flash-free failed, switched to nvidia/kimi-k3.1-pro and continuing.")).toBe(true)
+    expect(f.synthetic.some((x) => x.text === "Recovered: opencode/deepseek-v4.1-flash-free failed, switched to nvidia/qwen/qwen4-35b-a3b and continuing.")).toBe(true)
     expect(f.shared.providers.get("ses_a:opencode")! - Date.now()).toBeGreaterThan(77_000_000)
     expect(f.shared.providers.has("opencode")).toBe(false)
 
     await f.engine.onEvent(failed("evt2", "ses_b", { status: 503, message: "Service temporarily overloaded" }))
     await sleep(10)
-    expect(fmt(f.switches[1].model)).toBe("nvidia/kimi-k3.1-pro")
+    expect(fmt(f.switches[1].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
 
     await f.engine.onEvent(failed("evt3", "ses_c", { message: "ECONNRESET: socket closed" }))
     await sleep(10)
-    expect(fmt(f.switches[2].model)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(f.switches[2].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
     expect(f.shared.failures.count).toBe(3)
     expect(f.prompts.filter((x) => x.metadata?.source === "opencode-rescue-continue")).toHaveLength(3)
     const reports = f.prompts.filter((x) => x.metadata?.source === "opencode-rescue-report")
@@ -210,7 +226,7 @@ describe("rescue engine", () => {
     await sleep(10)
     expect(f.shared.models.has("nvidia/kimi-k3.1-pro")).toBe(true)
     expect(f.shared.providers.has("nvidia")).toBe(false)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
   test("a daily free cap cools the provider until reset, not five minutes", async () => {
@@ -335,7 +351,7 @@ describe("rescue engine", () => {
     await f.engine.onEvent(failed("slow", "ses_slow", { status: 503, message: "Service temporarily overloaded" }))
     await sleep(10)
     expect(f.switches).toHaveLength(1)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
   test("a Kimi alias failure cools the canonical Kimi and moves off it", async () => {
@@ -345,7 +361,7 @@ describe("rescue engine", () => {
     await sleep(10)
     expect(f.shared.models.has("nvidia/kimi-k3.1-pro")).toBe(true)
     expect(f.shared.lastFailures.has("nvidia/kimi-k3.1-pro")).toBe(true)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
   test("a model that keeps failing gets a longer cooldown", async () => {
@@ -360,7 +376,7 @@ describe("rescue engine", () => {
     expect(second).toBeGreaterThan(first + 60_000)
   })
 
-  test("two NVIDIA models failing within five minutes cool NVIDIA and move to OpenCode", async () => {
+  test("two NVIDIA models failing within five minutes keep chats on the healthy NVIDIA sibling", async () => {
     const f = fixture()
     chat(f, "ses_nk", { providerID: "nvidia", id: "moonshotai/kimi-k3.1-pro" })
     chat(f, "ses_ng", { providerID: "nvidia", id: "glm-5.3-flash" })
@@ -372,7 +388,7 @@ describe("rescue engine", () => {
       }),
     )
     await sleep(10)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
     expect(f.shared.providers.has("nvidia")).toBe(false)
 
     await f.engine.onEvent(
@@ -382,8 +398,27 @@ describe("rescue engine", () => {
       }),
     )
     await sleep(10)
+    // Qwen is not cooling, so a provider-wide cooldown would wrongly push both
+    // chats onto the exhausted free lanes while a live NVIDIA model answers.
+    expect(f.shared.providers.has("nvidia")).toBe(false)
+    expect(fmt(f.switches[1].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
+  })
+
+  test("NVIDIA cools as a provider only when every fallback on it is cooling", async () => {
+    const f = fixture()
+    const now = Date.now()
+    for (const ref of FALLBACKS) {
+      if (ref.providerID === "nvidia" && fmt(ref) !== "nvidia/kimi-k3.1-pro") {
+        f.shared.models.set(fmt(ref), now + 3 * 60_000)
+      }
+    }
+    f.shared.lastFailures.set("nvidia/glm-5.3-flash", { at: now - 60_000, streak: 1 })
+    chat(f, "ses_last", { providerID: "nvidia", id: "kimi-k3.1-pro" })
+    await f.engine.onEvent(
+      failed("last", "ses_last", { type: "provider.transport", message: "Timed out waiting for response headers" }),
+    )
+    await sleep(10)
     expect(f.shared.providers.get("nvidia")! - Date.now()).toBeGreaterThan(90_000)
-    expect(fmt(f.switches[1].model)).toBe("opencode/deepseek-v4.1-flash-free")
   })
 
   test("retryForever keeps a held chat retrying its own model past five failures", async () => {
@@ -436,7 +471,7 @@ describe("rescue engine", () => {
 
     expect(outsider.switches).toHaveLength(0)
     expect(owner.switches).toHaveLength(1)
-    expect(fmt(owner.switches[0].model)).toBe("nvidia/kimi-k3.1-pro")
+    expect(fmt(owner.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
   test("does nothing after Stop, including a later error event", async () => {
@@ -503,7 +538,7 @@ describe("rescue engine", () => {
     expect(f.created).toHaveLength(1)
     expect(f.created[0].title).toBe("Existing project - clean continuation")
     expect(fmt(f.created[0].model)).not.toBe("nvidia/kimi-k3.1-pro")
-    expect(fmt(f.created[0].model)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(f.created[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
     expect(f.prompts).toHaveLength(1)
     expect(f.prompts[0].sessionID).toBe("ses_clean")
     expect(f.prompts[0].text).toContain("Do not import, request or resend that history")
@@ -529,7 +564,7 @@ describe("rescue engine", () => {
     expect(f.prompts.filter((x) => x.metadata?.source === "opencode-rescue-report")).toHaveLength(0)
   })
 
-  test("different NVIDIA congestion errors on one model across chats are one episode and skip NVIDIA", async () => {
+  test("different NVIDIA congestion errors on one model across chats are one episode and stay on NVIDIA", async () => {
     const f = fixture()
     chat(f, "ses_e1", { providerID: "nvidia", id: "kimi-k3.1-pro" })
     chat(f, "ses_e2", { providerID: "nvidia", id: "kimi-k3.1-pro" })
@@ -542,13 +577,14 @@ describe("rescue engine", () => {
       }),
     )
     await sleep(10)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
 
     await f.engine.onEvent(failed("e2", "ses_e2", { status: 503, message: "Service temporarily overloaded" }))
     await sleep(10)
-    // The second NVIDIA failure inside ten minutes cools NVIDIA as a whole, so
-    // this chat goes to the independent OpenCode free model, not GLM.
-    expect(fmt(f.switches[1].model)).toBe("opencode/deepseek-v4.1-flash-free")
+    // The second NVIDIA failure inside ten minutes no longer parks the whole
+    // provider: Qwen answers, so this chat goes there instead of the free lane.
+    expect(fmt(f.switches[1].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
+    expect(f.shared.providers.has("nvidia")).toBe(false)
     expect(f.shared.failures.count).toBe(1)
 
     await f.engine.onEvent(
@@ -582,24 +618,37 @@ describe("rescue engine", () => {
     expect(f.prompts).toHaveLength(1)
   })
 
-  test("Mistral Large 4 is out of the fallback list after its end-of-life", () => {
+  test("Mistral Large 4 and the 404 Nemotron 3 Ultra are out of the fallback list", () => {
     expect(FALLBACKS.some((ref) => fmt(ref) === "nvidia/mistral-large-4-1t-a52b")).toBe(false)
-    expect(fmt(FALLBACKS[0])).toBe("nvidia/kimi-k3.1-pro")
+    expect(FALLBACKS.some((ref) => fmt(ref) === "nvidia/nemotron-3-ultra-550b-a55b")).toBe(false)
   })
 
-  test("Nemotron sits below GLM and DeepSeek in the fallback order", () => {
-    const order = FALLBACKS.map(fmt)
-    expect(order.indexOf("nvidia/nemotron-3-ultra-550b-a55b")).toBeGreaterThan(order.indexOf("nvidia/glm-5.3-flash"))
-    expect(order.indexOf("nvidia/nemotron-3-ultra-550b-a55b")).toBeGreaterThan(order.indexOf("opencode/deepseek-v4.1-flash-free"))
-    expect(order[0]).toBe("nvidia/kimi-k3.1-pro")
+  test("live NVIDIA models sit ahead of Kimi/GLM and the walled lanes sit last", () => {
+    expect(FALLBACKS.map(fmt)).toEqual([
+      "nvidia/qwen/qwen4-35b-a3b",
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/thinkingmachines/inkling-2-small",
+      "nvidia/thinkingmachines/inkling-2-mini",
+      "nvidia/glm-5.3-flash",
+      "nvidia/kimi-k3.1-pro",
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/nemotron-3.5-lightning-free",
+      "openrouter/openrouter/free",
+      "agentrouter-deepseek/deepseek-v4.1-flash",
+    ])
   })
 
   test("short names resolve to the intended fallback models", () => {
+    expect(fmt(resolveRef("qwen")!)).toBe("nvidia/qwen/qwen4-35b-a3b")
+    expect(fmt(resolveRef("lightning")!)).toBe("nvidia/nemotron-3.5-lightning-30b-a3b")
+    expect(fmt(resolveRef("inkling")!)).toBe("nvidia/thinkingmachines/inkling-2-small")
+    expect(fmt(resolveRef("inkling-mini")!)).toBe("nvidia/thinkingmachines/inkling-2-mini")
     expect(fmt(resolveRef("kimi")!)).toBe("nvidia/kimi-k3.1-pro")
     expect(fmt(resolveRef("glm")!)).toBe("nvidia/glm-5.3-flash")
     expect(fmt(resolveRef("deepseek")!)).toBe("opencode/deepseek-v4.1-flash-free")
+    expect(fmt(resolveRef("lightning-free")!)).toBe("opencode/nemotron-3.5-lightning-free")
     expect(fmt(resolveRef("nemotron")!)).toBe("nvidia/nemotron-3-ultra-550b-a55b")
-    expect(fmt(resolveRef("lightning")!)).toBe("opencode/nemotron-3.5-lightning-free")
+    expect(fmt(resolveRef("agentrouter")!)).toBe("agentrouter-deepseek/deepseek-v4.1-flash")
     expect(resolveRef("nonsense")).toBeNull()
   })
 
@@ -615,7 +664,7 @@ describe("rescue engine", () => {
       sessionID: "ses_avoid",
       policy: f.engine.policyOf("ses_avoid"),
     })
-    expect(fmt(picked!)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(picked!)).toBe("nvidia/qwen/qwen4-35b-a3b")
     // Another chat with no policy still falls through the global list.
     const other = pickModel({
       current: { providerID: "nvidia", id: "kimi-k3.1-pro" },
@@ -625,7 +674,7 @@ describe("rescue engine", () => {
       now: Date.now(),
       sessionID: "ses_other",
     })
-    expect(fmt(other!)).toBe("nvidia/glm-5.3-flash")
+    expect(fmt(other!)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
   test("a chat's own order is tried before the global list", () => {
@@ -642,7 +691,7 @@ describe("rescue engine", () => {
     expect(candidatesFor({ order }).map(fmt).slice(0, 3)).toEqual([
       "opencode/deepseek-v4.1-flash-free",
       "nvidia/kimi-k3.1-pro",
-      "nvidia/glm-5.3-flash",
+      "nvidia/qwen/qwen4-35b-a3b",
     ])
   })
 
@@ -689,14 +738,14 @@ describe("rescue engine", () => {
     await f.engine.onEvent(failed("gone1", "ses_gone", { status: 404, message: "404 page not found" }))
     await sleep(10)
     expect(f.switches).toHaveLength(1)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/kimi-k3.1-pro")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
 
     chat(f, "ses_avoided", { providerID: "nvidia", id: "nemotron-3-ultra-550b-a55b" })
     await f.engine.setAvoid("ses_avoided", ["nemotron"])
     await f.engine.onEvent(failed("avoid1", "ses_avoided", { status: 503, message: "Service temporarily overloaded" }))
     await sleep(10)
     expect(f.switches).toHaveLength(2)
-    expect(fmt(f.switches[1].model)).toBe("nvidia/kimi-k3.1-pro")
+    expect(fmt(f.switches[1].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
   test("an avoided current model is fixed before the queued message runs", async () => {
@@ -710,7 +759,7 @@ describe("rescue engine", () => {
       data: { sessionID: "ses_move", item: { type: "user", payload: { metadata: {} } } },
     })
     expect(f.switches).toHaveLength(1)
-    expect(fmt(f.switches[0].model)).toBe("nvidia/kimi-k3.1-pro")
+    expect(fmt(f.switches[0].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
   test("desktop panel snapshot and switches stay in sync with policy rules", async () => {
