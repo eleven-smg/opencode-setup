@@ -38,6 +38,8 @@ One switch per short name: Qwen 4 35B, Nemotron 3.5 Lightning 30B (NVIDIA), Inkl
 
 (Nemotron 3 Ultra 550B returned HTTP 404 on 2026-12-21 and MiMo shares the walled OpenCode free quota, so neither is in the order any more; their switches still work for ban rules.)
 
+A model that accepts the connection but never sends response headers is treated as **overloaded**: Rescue parks it for at least 5 minutes (doubling on repeats) and moves to the next model in this order. On 2026-12-22 NVIDIA's free lane did this for Qwen, GLM, Kimi and Step 5 while Nemotron Lightning kept answering.
+
 ## 6. Slash commands still work (optional)
 
 `/rescue status`, `/rescue fallback on|off`, `/rescue hold|off`, `/rescue avoid <model>|off`, `/rescue order <models>|off`, `/rescue retry`, `/rescue use <model>`, `/rescue pause|resume`, `/rescue reset`.

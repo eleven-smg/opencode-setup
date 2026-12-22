@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import fs from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { canonicalRef, candidatesFor, classifyError, FALLBACKS, fmt, pickModel, resolveRef } from "./core"
+import { canonicalRef, candidatesFor, classifyError, cooldownFor, FALLBACKS, fmt, pickModel, resolveRef } from "./core"
 import { CONTINUE_TEXT, RescueEngine, newSharedState, type RescueOptions } from "./engine"
 
 // Never let the tests touch the real per-chat policies file.
@@ -135,10 +135,13 @@ describe("error classification", () => {
     expect(result.recoverable).toBe(true)
   })
 
-  test("timed-out response headers are a transport failure", () => {
+  test("timed-out response headers are capacity overload, not a socket blip", () => {
     const result = classifyError({ type: "provider.transport", message: "Timed out waiting for response headers" })
-    expect(result.kind).toBe("transport")
+    expect(result.kind).toBe("overload")
     expect(result.recoverable).toBe(true)
+    // A header timeout means the model was queued, not that the connection
+    // reset: park it for minutes so the next turn does not pay the same wait.
+    expect(cooldownFor(result.kind, result.retryAfterMs)).toBeGreaterThanOrEqual(5 * 60_000)
   })
 
   test("Unsupported Media Type is not retried as a recoverable provider fault", () => {

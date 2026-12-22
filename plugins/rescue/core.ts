@@ -155,6 +155,17 @@ export function classifyError(error: any): Failure {
   if (/queue max_wait_ms|router policy class|queue wait/.test(text)) {
     return { kind: "overload", recoverable: true, message, retryAfterMs }
   }
+  // A request that never produces response headers has not failed at the
+  // socket: the provider accepted the connection and left the model queued.
+  // NVIDIA's free lane did exactly that on 2026-12-22: /v1/models answered in
+  // 0.9 s and Nemotron 3.5 Lightning answered in 9.7 s while Qwen, GLM, Kimi
+  // and Step 5 sat past 60 s with no headers on the same key. Classifying it
+  // as transport gave a 30-second cooldown, so the next turn went straight
+  // back into another multi-minute wait. Capacity saturation gets the 5-minute
+  // overload cooldown, which doubles when the same model stalls again.
+  if (/timed out waiting for response headers|response headers timed out|headers timeout/.test(text)) {
+    return { kind: "overload", recoverable: true, message, retryAfterMs }
+  }
   if (
     status === 429 ||
     status === 402 ||
