@@ -61,8 +61,9 @@ A **Rescue: ON** pill sits in the chat header, top right, next to the Router pil
 - **Automatic model switching** — on/off switch for the global fallback rule (off = every chat retries its own model; after 3 failed retries Rescue asks the rescue chat for help).
 - **Reset** — clears cooldowns and the failure count.
 - **This chat can switch models** — per-chat on/off override. Off keeps this chat on its own model even when switching is on everywhere. A **Follow everywhere** button appears after changing it so you can return to the global rule.
-- **Try one model first** — puts one model at the top of this chat's own fallback order.
-- **Order this chat will use** — shows the real order after avoid rules.
+- **Try one model first** — puts one model at the top of this chat's own fallback order, keeping the rest of your ranking behind it.
+- **Rank this chat's models** — every model with a position number and **↑ / ↓** buttons; the top model is tried first and each click saves immediately. With no custom ranking yet, the list starts from the normal global order.
+- **Use the normal order again** — **Reset order** removes this chat's custom ranking.
 - **Retry now** — clears this chat's cooldowns and continues on its current model.
 - **Switch this chat to** — picks a model, switches this chat to it now and continues.
 - **Never switch this chat to** — one switch per model; turn on any model to keep this chat away from it.
@@ -103,7 +104,7 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 
 ## Tests
 
-`bun test engine.test.ts` - 50 tests, 192 assertions.
+`bun test engine.test.ts` - 51 tests, 196 assertions.
 
 Desktop button bundle: `gui-src` builds `gui-experimental.cjs` (Vite + Solid).
 

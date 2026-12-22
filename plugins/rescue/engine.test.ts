@@ -788,6 +788,29 @@ describe("rescue engine", () => {
     expect(after.avoid).toHaveLength(0)
   })
 
+  test("a chat can rank its own rescue order from the panel", async () => {
+    const f = fixture()
+    chat(f, "ses_rank", { providerID: "nvidia", id: "glm-5.3-flash" })
+    await f.engine.setOrder("ses_rank", ["lightning", "qwen", "glm"])
+    const snap = f.engine.snapshot("ses_rank")
+    expect(snap.order).toEqual([
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/qwen/qwen4-35b-a3b",
+      "nvidia/glm-5.3-flash",
+    ])
+    expect(snap.effective.slice(0, 3)).toEqual(snap.order)
+    // Trying one model first keeps the rest of the ranking behind it.
+    await f.engine.preferFirst("ses_rank", "kimi")
+    expect(f.engine.snapshot("ses_rank").order).toEqual([
+      "nvidia/kimi-k3.1-pro",
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia/qwen/qwen4-35b-a3b",
+      "nvidia/glm-5.3-flash",
+    ])
+    await f.engine.setOrder("ses_rank", [])
+    expect(f.engine.snapshot("ses_rank").order).toHaveLength(0)
+  })
+
   test("saved object-shaped avoid and order rules survive reload", async () => {
     const path = process.env.RESCUE_POLICY_PATH!
     const saved = process.env.RESCUE_POLICY_PATH

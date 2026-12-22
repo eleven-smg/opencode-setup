@@ -30,13 +30,18 @@ const EMPTY: Snapshot = {
 }
 
 const LABELS: Record<string, string> = {
-  kimi: "Kimi K3.1 Pro",
+  qwen: "Qwen 4 35B",
+  lightning: "Nemotron 3.5 Lightning 30B",
+  inkling: "Inkling 2 Small",
+  "inkling-mini": "Inkling 2 Mini",
   glm: "GLM 5.3 Flash",
-  deepseek: "DeepSeek V4.1 Flash",
+  kimi: "Kimi K3.1 Pro",
+  deepseek: "DeepSeek V4.1 Flash (OpenCode free)",
+  "lightning-free": "Nemotron 3.5 Lightning (OpenCode free)",
   nemotron: "Nemotron 3 Ultra 550B",
   mimo: "MiMo v2.6 Flash",
-  lightning: "Nemotron 3.5 Lightning",
   openrouter: "OpenRouter free",
+  agentrouter: "AgentRouter DeepSeek V4.1 Flash",
 }
 
 const labelFor = (name: string) => LABELS[name] ?? name
@@ -107,6 +112,26 @@ export default Plugin.define({
         snap().choices.map((choice) => ({ value: choice.name, label: labelFor(choice.name) }))
 
       const preferredOptions = () => [{ value: "", label: "Normal order" }, ...modelOptions()]
+
+      // The list the user edits. With no saved order it starts from the real
+      // effective order (global list minus avoided models), so ranking always
+      // starts from what the chat would actually try.
+      const ranked = () => (snap().order.length ? snap().order : snap().effective)
+
+      const labelByRef = () => {
+        const map: Record<string, string> = {}
+        for (const choice of snap().choices) map[choice.ref] = labelFor(choice.name)
+        return map
+      }
+
+      const moveRank = (from: number, delta: number) => {
+        const list = [...ranked()]
+        const to = from + delta
+        if (to < 0 || to >= list.length) return
+        const [item] = list.splice(from, 1)
+        list.splice(to, 0, item)
+        void run("order", list.join(","))
+      }
 
       return (
         <ctx.ui.Dialog
@@ -179,7 +204,7 @@ export default Plugin.define({
               </Show>
               <ctx.ui.SettingsRow
                 title="Try one model first"
-                description="Puts that model at the top of this chat's own order, before the normal list."
+                description="Puts that model at the top of this chat's own order, keeping the rest of your ranking behind it."
               >
                 <ctx.ui.Select
                   label="Try one model first"
@@ -190,9 +215,55 @@ export default Plugin.define({
                 />
               </ctx.ui.SettingsRow>
               <ctx.ui.SettingsRow
-                title="Order this chat will use"
-                description={snap().effective.length ? snap().effective.join("  →  ") : "Loading…"}
+                title="Rank this chat's models"
+                description="Move a model up or down; the top one is tried first. Changes save right away."
               />
+              <For each={ranked()}>
+                {(ref, index) => (
+                  <div
+                    style={{
+                      display: "flex",
+                      "align-items": "center",
+                      gap: "10px",
+                      padding: "2px 0 2px 2px",
+                    }}
+                  >
+                    <span style={{ width: "18px", opacity: 0.6, "font-size": "11px", "text-align": "right" }}>
+                      {index() + 1}
+                    </span>
+                    <div style={{ display: "flex", "flex-direction": "column", "min-width": "0" }}>
+                      <span style={{ "font-size": "13px" }}>{labelByRef()[ref] ?? ref}</span>
+                      <span style={{ "font-size": "11px", opacity: 0.55 }}>{ref}</span>
+                    </div>
+                    <div style={{ display: "flex", gap: "4px", "margin-left": "auto" }}>
+                      <ctx.ui.Button
+                        size="small"
+                        disabled={busy() || index() === 0}
+                        onClick={() => moveRank(index(), -1)}
+                      >
+                        ↑
+                      </ctx.ui.Button>
+                      <ctx.ui.Button
+                        size="small"
+                        disabled={busy() || index() === ranked().length - 1}
+                        onClick={() => moveRank(index(), 1)}
+                      >
+                        ↓
+                      </ctx.ui.Button>
+                    </div>
+                  </div>
+                )}
+              </For>
+              <Show when={snap().order.length > 0}>
+                <ctx.ui.SettingsRow
+                  title="Use the normal order again"
+                  description="Removes this chat's custom ranking."
+                >
+                  <ctx.ui.Button size="small" disabled={busy()} onClick={() => void run("order", "")}>
+                    Reset order
+                  </ctx.ui.Button>
+                </ctx.ui.SettingsRow>
+              </Show>
               <ctx.ui.SettingsRow
                 title="Retry this chat now"
                 description="Clears this chat's cooldowns and continues on its current model."

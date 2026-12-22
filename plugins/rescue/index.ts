@@ -39,8 +39,8 @@ export default Plugin.define({
     shared.failures ??= { count: 0, reported: false, entries: [] }
     shared.sequence ??= 0
     const options: RescueOptions = {
-      reportSessionID: String(ctx.options?.reportSessionID || defaults.reportSessionID || ""),
-      reportDirectory: String(ctx.options?.reportDirectory || defaults.reportDirectory || ctx.location.directory),
+      reportSessionID: String(ctx.options?.reportSessionID ?? defaults.reportSessionID),
+      reportDirectory: String(ctx.options?.reportDirectory ?? defaults.reportDirectory ?? ctx.location.directory),
       failureThreshold: Math.max(1, Number(ctx.options?.failureThreshold ?? defaults.failureThreshold ?? 3)),
       continueDelayMs: Math.max(0, Number(ctx.options?.continueDelayMs ?? defaults.continueDelayMs ?? 2_000)),
       maxRecoveriesPerSession: Math.max(1, Number(ctx.options?.maxRecoveriesPerSession ?? defaults.maxRecoveriesPerSession ?? 3)),
@@ -67,6 +67,16 @@ export default Plugin.define({
         else if (action === "avoid-remove") await engine.toggleAvoid(id, value, false)
         else if (action === "prefer") await engine.preferFirst(id, value)
         else if (action === "prefer-clear") await engine.preferFirst(id, null)
+        else if (action === "order")
+          await engine.setOrder(
+            id,
+            value
+              ? value
+                  .split(",")
+                  .map((name) => name.trim())
+                  .filter(Boolean)
+              : [],
+          )
         else if (action === "pause") {
           shared.paused = true
           for (const pending of shared.pending.values()) clearTimeout(pending.timer)

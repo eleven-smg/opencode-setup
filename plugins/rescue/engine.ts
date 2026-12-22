@@ -292,7 +292,10 @@ export class RescueEngine {
     }
     const ref = resolveRef(name)
     if (!ref) return `Unknown model "${name}".`
-    const policy: ChatPolicy = { ...this.policyOf(sessionID), order: [ref] }
+    // Put the model first without throwing away a ranking the user built in
+    // the panel: keep every other saved model behind it, in its old order.
+    const rest = (this.policyOf(sessionID).order ?? []).filter((item) => fmt(item) !== fmt(ref))
+    const policy: ChatPolicy = { ...this.policyOf(sessionID), order: [ref, ...rest] }
     this.setPolicy(sessionID, policy)
     await this.savePolicies()
     return policyText(this.policyOf(sessionID), this.shared.fallbackEnabled)

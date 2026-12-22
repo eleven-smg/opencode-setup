@@ -22,8 +22,9 @@ Click the pill. A **Rescue** panel opens with every control as a switch or picke
 
 - **This chat can switch models** — turn off to keep this one chat on its own model even when switching is on everywhere. Turn on to allow switching again.
 - **Follow everywhere** — appears after changing the setting for this chat; click it to go back to following the global switch.
-- **Try one model first** — pick a model to put at the top of this chat's own fallback order, or choose **Normal order** to clear it.
-- **Order this chat will use** — read-only line showing the exact fallback order for this chat (with avoided models already removed).
+- **Try one model first** — pick a model to put at the top of this chat's own fallback order, keeping the rest of your ranking behind it, or choose **Normal order** to clear it.
+- **Rank this chat's models** — every model in this chat's list with its position number and **↑ / ↓** buttons. Click ↑ or ↓ to move a model one place; the top model is tried first and each click saves immediately. With no custom ranking yet, the list starts from the normal global order.
+- **Use the normal order again** — appears once this chat has its own ranking; click **Reset order** to go back to the global list.
 - **Retry now** button — clears this chat's cooldowns and continues on its current model.
 - **Switch this chat to** — pick a model to switch this chat to it immediately and continue the work.
 
