@@ -897,6 +897,14 @@ export class RescueEngine {
       }
       const until = now + cooldown
       appliedCooldown = cooldown
+      // A DNS failure (getaddrinfo ENOTFOUND / EAI_AGAIN) is not about one
+      // model: every sibling on that provider fails the same way. Cool the
+      // whole provider briefly so the chat moves to another provider instead
+      // of bouncing through every model on an unresolvable host.
+      const dnsFailure = /getaddrinfo|enotfound|eai_again/i.test(failure.message)
+      if (dnsFailure) {
+        this.shared.providers.set(current.providerID, Math.max(until, now + 2 * 60_000))
+      }
       // Only an account-level limit or a provider-wide episode justifies cooling
       // a whole provider. NVIDIA's single 429/503 is per-model queue pressure: a
       // busy Kimi says nothing about Nemotron or Mistral, so those stay usable

@@ -95,6 +95,7 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 - Only the plugin instance that owns the chat's directory acts.
 - `/rescue retry` and `/rescue use <model>` always send Continue, even when the chat was busy earlier; only a real turn that starts after the manual action suppresses the duplicate Continue.
 - OpenCode's "Free usage limit reached" is a **per-chat** allowance: it cools the whole OpenCode lane for that chat only, 60 minutes, doubling up to 240 minutes if the chat re-walls within 3 hours.
+- A DNS resolution failure (`getaddrinfo ENOTFOUND` / `EAI_AGAIN`) is not model-specific: it cools the whole provider for 2 minutes so the chat moves to another provider instead of trying every NVIDIA sibling that cannot resolve either. Verified on 2026-12-24: a transient lookup failure for `integrate.api.nvidia.com` counted as three chat failures while all NVIDIA models were unreachable; minutes later the same key resolved and answered in 0.7 s. The OpenCode free limit (`Free usage limit reached`) stays a per-chat 60-minute cooldown that doubles on repeats up to 4 hours; it is a real free-tier quota, not a network fault.
 - A provider-wide daily cap (OpenRouter `free-models-per-day`, `requires more credits`) cools the whole provider until midnight UTC.
 - The report threshold counts **episodes, not retries**: for ordinary provider failures, every failure of the same model within 10 minutes counts once even when the wording changes (NVIDIA 429, queue 503 and "Service temporarily overloaded" are one episode); refusals still dedupe by exact message within 5 minutes.
 - A per-model queue limit (NVIDIA `queue max_wait_ms limit reached`, HTTP 429/503) is classified as **overload**, not a quota wall, and cools that model. A header timeout (`Timed out waiting for response headers`) is also **overload**, not transport: the provider accepted the connection but left the model queued, so the model is parked for at least 5 minutes (doubling on repeats) instead of 30 seconds. This was verified on 2026-12-22: NVIDIA `/v1/models` answered in 0.9 s and Nemotron 3.5 Lightning in 9.7 s while Qwen, GLM, Kimi and Step 5 produced no headers for 60 s on the same key. If the same model or a sibling from the same provider failed in the last 10 minutes, the provider as a whole is cooled too (2 min transport / 5 min quota or overload) **only when no other usable fallback model on that provider is left**: on 2026-12-21 Kimi and GLM hung while Qwen, Nemotron Lightning and Inkling answered in 1–3 s on the same key, so cooling NVIDIA would have parked the chats on the exhausted free lanes.
@@ -104,7 +105,7 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 
 ## Tests
 
-`bun test engine.test.ts` - 51 tests, 197 assertions.
+`bun test engine.test.ts` - 52 tests, 199 assertions.
 
 Desktop button bundle: `gui-src` builds `gui-experimental.cjs` (Vite + Solid).
 

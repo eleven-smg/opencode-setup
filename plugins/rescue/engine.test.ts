@@ -407,6 +407,23 @@ describe("rescue engine", () => {
     expect(fmt(f.switches[1].model)).toBe("nvidia/qwen/qwen4-35b-a3b")
   })
 
+  test("a DNS lookup failure cools the whole provider instead of bouncing to its siblings", async () => {
+    const f = fixture()
+    chat(f, "ses_dns", { providerID: "nvidia", id: "glm-5.3-flash" })
+    await f.engine.onEvent(
+      failed("dns", "ses_dns", {
+        type: "provider.transport",
+        message:
+          "Can't reach integrate.api.nvidia.com. Check the network connection. (getaddrinfo ENOTFOUND integrate.api.nvidia.com)",
+      }),
+    )
+    await sleep(10)
+    expect(f.shared.providers.get("nvidia")! - Date.now()).toBeGreaterThan(90_000)
+    // Every NVIDIA model shares the same unresolved host, so the chat must
+    // move to another provider rather than try another NVIDIA sibling.
+    expect(fmt(f.switches[0].model)).toBe("opencode/deepseek-v4.1-flash-free")
+  })
+
   test("NVIDIA cools as a provider only when every fallback on it is cooling", async () => {
     const f = fixture()
     const now = Date.now()
