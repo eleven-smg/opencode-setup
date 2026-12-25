@@ -28,22 +28,13 @@
   "providers": {
     "nvidia": {
       "models": {
-        "kimi-k3.1-pro": {
-          "modelID": "moonshotai/kimi-k3.1-pro",
-          "name": "Kimi K3.1 Pro"
+        "qwen/qwen4-35b-a3b": {
+          "modelID": "qwen/qwen4-35b-a3b",
+          "name": "Qwen 4 35B"
         },
-        "minimax-m3.1-flash": {
-          "modelID": "minimaxai/minimax-m3.1-flash",
-          "name": "MiniMax M3.1 Flash"
-        },
-        "mistral-large-4-1t-a52b": {
-          "modelID": "mistralai/mistral-large-4-1t-a52b",
-          "name": "Mistral Large 4",
-          "disabled": true
-        },
-        "nemotron-3-ultra-550b-a55b": {
-          "modelID": "nvidia/nemotron-3-ultra-550b-a55b",
-          "name": "Nemotron 3 Ultra 550B"
+        "laguna-xs-2.1": {
+          "modelID": "poolside/laguna-xs-2.1",
+          "name": "Laguna XS 2.1"
         },
         "nemotron-3.5-lightning-30b-a3b": {
           "modelID": "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -53,30 +44,49 @@
           "modelID": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
           "name": "Nemotron 3 Nano Omni 30B"
         },
-        "nemotron-3.5-bolt-e4b": {
-          "modelID": "nvidia/nemotron-3.5-bolt-e4b",
-          "name": "Nemotron 3.5 Bolt E4B"
-        },
         "nemotron-3.5-super-vl-120b-a12b": {
           "modelID": "nvidia/nemotron-3.5-super-vl-120b-a12b",
           "name": "Nemotron 3.5 Super VL 120B"
+        },
+        "kimi-k3.1-pro": {
+          "modelID": "moonshotai/kimi-k3.1-pro",
+          "name": "Kimi K3.1 Pro",
+          "disabled": true
+        },
+        "minimax-m3.1-flash": {
+          "modelID": "minimaxai/minimax-m3.1-flash",
+          "name": "MiniMax M3.1 Flash",
+          "disabled": true
+        },
+        "mistral-large-4-1t-a52b": {
+          "modelID": "mistralai/mistral-large-4-1t-a52b",
+          "name": "Mistral Large 4",
+          "disabled": true
+        },
+        "nemotron-3-ultra-550b-a55b": {
+          "modelID": "nvidia/nemotron-3-ultra-550b-a55b",
+          "name": "Nemotron 3 Ultra 550B",
+          "disabled": true
+        },
+        "nemotron-3.5-bolt-e4b": {
+          "modelID": "nvidia/nemotron-3.5-bolt-e4b",
+          "name": "Nemotron 3.5 Bolt E4B",
+          "disabled": true
         },
         "cosmos-reason2-8b": {
           "modelID": "nvidia/cosmos-reason2-8b",
           "name": "Cosmos Reason2 8B",
           "disabled": true
         },
-        "laguna-xs-2.1": {
-          "modelID": "poolside/laguna-xs-2.1",
-          "name": "Laguna XS 2.1"
-        },
         "step-5-preview": {
           "modelID": "stepfun-ai/step-5-preview",
-          "name": "Step 5 Preview"
+          "name": "Step 5 Preview",
+          "disabled": true
         },
         "glm-5.3-flash": {
           "modelID": "z-ai/glm-5.3-flash",
-          "name": "GLM 5.3 Flash"
+          "name": "GLM 5.3 Flash",
+          "disabled": true
         },
         "gemma-3-12b-it": {
           "modelID": "google/gemma-3-12b-it",
@@ -91,6 +101,81 @@
         "starcoder2-15b": {
           "modelID": "bigcode/starcoder2-15b",
           "name": "StarCoder2 15B",
+          "disabled": true
+        },
+        "moonshotai/kimi-k3.1-pro": {
+          "modelID": "moonshotai/kimi-k3.1-pro",
+          "name": "Kimi K3.1 Pro (upstream id)",
+          "disabled": true
+        },
+        "minimaxai/minimax-m3.1-flash": {
+          "modelID": "minimaxai/minimax-m3.1-flash",
+          "name": "MiniMax M3.1 Flash (upstream id)",
+          "disabled": true
+        },
+        "z-ai/glm-5.3-flash": {
+          "modelID": "z-ai/glm-5.3-flash",
+          "name": "GLM 5.3 Flash (upstream id)",
+          "disabled": true
+        },
+        "stepfun-ai/step-5-preview": {
+          "modelID": "stepfun-ai/step-5-preview",
+          "name": "Step 5 Preview (upstream id)",
+          "disabled": true
+        },
+        "nvidia/nemotron-3.5-bolt-e4b": {
+          "modelID": "nvidia/nemotron-3.5-bolt-e4b",
+          "name": "Nemotron 3.5 Bolt E4B (upstream id)",
+          "disabled": true
+        },
+        "nvidia/nemotron-3-ultra-550b-a55b": {
+          "modelID": "nvidia/nemotron-3-ultra-550b-a55b",
+          "name": "Nemotron 3 Ultra 550B (upstream id)",
+          "disabled": true
+        },
+        "thinkingmachines/inkling-2-small": {
+          "modelID": "thinkingmachines/inkling-2-small",
+          "name": "Inkling 2 Small (upstream id)",
+          "disabled": true
+        },
+        "thinkingmachines/inkling-2-mini": {
+          "modelID": "thinkingmachines/inkling-2-mini",
+          "name": "Inkling 2 Mini (upstream id)",
+          "disabled": true
+        },
+        "nvidia/nemotron-3.5-lightning-30b-a3b": {
+          "modelID": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "name": "Nemotron 3.5 Lightning 30B (upstream id)",
+          "disabled": true
+        },
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
+          "modelID": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+          "name": "Nemotron 3 Nano Omni 30B (upstream id)",
+          "disabled": true
+        },
+        "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+          "modelID": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "name": "Nemotron 3.5 Super VL 120B (upstream id)",
+          "disabled": true
+        },
+        "poolside/laguna-xs-2.1": {
+          "modelID": "poolside/laguna-xs-2.1",
+          "name": "Laguna XS 2.1 (upstream id)",
+          "disabled": true
+        },
+        "nvidia/ising-calibration-1.5-31b": {
+          "modelID": "nvidia/ising-calibration-1.5-31b",
+          "name": "Ising Calibration (catalog, not a chat model)",
+          "disabled": true
+        },
+        "nvidia/llama-3.1-nemotron-safety-guard-8b-v3": {
+          "modelID": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+          "name": "Safety Guard (catalog, not a chat model)",
+          "disabled": true
+        },
+        "nvidia/riva-translate-4b-instruct-v2": {
+          "modelID": "nvidia/riva-translate-4b-instruct-v2",
+          "name": "Riva Translate (catalog, not a chat model)",
           "disabled": true
         }
       }

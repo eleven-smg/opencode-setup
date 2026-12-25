@@ -10,27 +10,26 @@ export type Failure = {
 // Ranked by capability at carrying a long, already-planned task forward, not by
 // parameter count and not by which lane has a quota wall.
 //
-// 2026-12-21: every lane failed in one afternoon (OpenCode "Free usage limit
-// reached", OpenRouter free-models-per-day, NVIDIA Kimi/GLM hanging until the
-// header timeout) and Rescue still tried Kimi first, then GLM, then the walled
-// free lanes, so chats burned their switch budget on dead models. Live probes
-// from this PC the same evening: Qwen 35B, Nemotron 3.5 Lightning 30B, Inkling
-// 2 small and Inkling 2 mini answered in 1-3 s with tool calls; Kimi, GLM, Step
-// 5 and MiniMax M3.1 hung past 45 s. Nemotron 3 Ultra 550B returned HTTP 404
-// (function not found), so it is no longer a fallback at all.
+// 2026-12-25 re-check from this PC with both saved NVIDIA keys: Qwen 35B
+// answered in 5 s, Nemotron 3.5 Lightning 30B, Laguna XS 2.1, Nano Omni 30B
+// Reasoning and Super VL 120B all answered. Kimi K3.1 Pro, GLM 5.3 Flash,
+// MiniMax M3.1 Flash, Step 5 Preview and Nemotron 3.5 Bolt E4B gave no headers
+// within 45-60 s (streaming and non-streaming, both keys); Inkling 2 small
+// timed out at 30 s and Inkling 2 mini returned 503 "content safety screening
+// is temporarily unavailable". Nemotron 3 Ultra 550B still returns HTTP 404
+// (function not found on this account) and Mistral Large 4 is EOL.
 //
-// Models verified live sit first, strongest first. Kimi and GLM stay right
-// below them so they are still reached when every faster NVIDIA lane is
-// cooling, and move back up by chat order (`/rescue order glm kimi`) whenever
-// they are healthy again. Walled daily lanes come next, and the funded
-// AgentRouter DeepSeek lane is the last resort.
+// Only the models that answered live are in the fallback order. The old
+// Kimi/GLM/Inkling short names still resolve for saved avoid/order rules and
+// `/rescue order`; add them there by hand if they answer again. Walled daily
+// lanes come after the live NVIDIA models and the funded AgentRouter DeepSeek
+// lane is the last resort.
 export const FALLBACKS: Ref[] = [
   { providerID: "nvidia", id: "qwen/qwen4-35b-a3b" },
   { providerID: "nvidia", id: "nemotron-3.5-lightning-30b-a3b" },
-  { providerID: "nvidia", id: "thinkingmachines/inkling-2-small" },
-  { providerID: "nvidia", id: "thinkingmachines/inkling-2-mini" },
-  { providerID: "nvidia", id: "glm-5.3-flash" },
-  { providerID: "nvidia", id: "kimi-k3.1-pro" },
+  { providerID: "nvidia", id: "laguna-xs-2.1" },
+  { providerID: "nvidia", id: "nemotron-3-nano-omni-30b-a3b-reasoning" },
+  { providerID: "nvidia", id: "nemotron-3.5-super-vl-120b-a12b" },
   { providerID: "opencode", id: "deepseek-v4.1-flash-free" },
   { providerID: "opencode", id: "nemotron-3.5-lightning-free" },
   { providerID: "openrouter", id: "openrouter/free" },
@@ -39,11 +38,15 @@ export const FALLBACKS: Ref[] = [
 
 // Short names for /rescue commands, so a chat can be ordered without typing a
 // provider prefix. `lightning` is NVIDIA's live Nemotron 3.5 Lightning 30B;
-// `lightning-free` is OpenCode's free one. `nemotron` still means the big 550B
-// one so existing avoid rules keep working, even though it is not a fallback.
+// `lightning-free` is OpenCode's free one. Kimi, GLM, Inkling and Nemotron 3
+// Ultra are kept so existing avoid/order rules keep working, even though they
+// are not in the default fallback order.
 export const SHORT_NAMES: Record<string, Ref> = {
   qwen: { providerID: "nvidia", id: "qwen/qwen4-35b-a3b" },
   lightning: { providerID: "nvidia", id: "nemotron-3.5-lightning-30b-a3b" },
+  laguna: { providerID: "nvidia", id: "laguna-xs-2.1" },
+  nano: { providerID: "nvidia", id: "nemotron-3-nano-omni-30b-a3b-reasoning" },
+  supervl: { providerID: "nvidia", id: "nemotron-3.5-super-vl-120b-a12b" },
   inkling: { providerID: "nvidia", id: "thinkingmachines/inkling-2-small" },
   "inkling-mini": { providerID: "nvidia", id: "thinkingmachines/inkling-2-mini" },
   glm: { providerID: "nvidia", id: "glm-5.3-flash" },
@@ -231,7 +234,14 @@ function aliasSet(current: Ref, available: any[]): Set<string> {
 export function canonicalRef(current: Ref | undefined, available: any[]): Ref | undefined {
   if (!current) return undefined
   const ids = aliasSet(current, available)
-  for (const candidate of FALLBACKS) {
+  // Search every known name, not just FALLBACKS, so chats on a model that was
+  // moved out of the default order (Kimi, GLM, Inkling, Nemotron 3 Ultra)
+  // still collapse their alias entries onto one cooldown key.
+  const known: Ref[] = [...FALLBACKS]
+  for (const ref of Object.values(SHORT_NAMES)) {
+    if (!known.some((item) => fmt(item) === fmt(ref))) known.push(ref)
+  }
+  for (const candidate of known) {
     if (candidate.providerID !== current.providerID) continue
     if (identities(candidate).some((id) => ids.has(id))) return candidate
   }

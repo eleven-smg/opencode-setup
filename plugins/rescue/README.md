@@ -7,7 +7,7 @@ It never reads, blocks or rewrites a prompt you type.
 
 1. Listens for `session.execution.failed` (plus compaction and Stop events).
 2. Classifies the error: quota, overload, transport, missing model, provider, refusal, stopped, other.
-3. Puts the failed model on a cooldown (quota 5 min, overload 5 min, transport 30 s, missing 24 h), doubling it up to 30 min when the same model fails again within half an hour. Only an account-level limit also cools the whole provider; a daily cap cools it until midnight UTC. When another model from the same provider failed within 10 minutes, the whole provider is cooled briefly (2 min for transport, 5 min for quota/overload) **only if no other usable fallback model on that provider is left** — a busy Kimi or GLM does not park a live Qwen, Nemotron Lightning or Inkling on the same key.
+3. Puts the failed model on a cooldown (quota 5 min, overload 5 min, transport 30 s, missing 24 h), doubling it up to 30 min when the same model fails again within half an hour. Only an account-level limit also cools the whole provider; a daily cap cools it until midnight UTC. When another model from the same provider failed within 10 minutes, the whole provider is cooled briefly (2 min for transport, 5 min for quota/overload) **only if no other usable fallback model on that provider is left** - a stalled model does not park the live Qwen 4 35B, Nemotron 3.5 Lightning, Laguna XS 2.1, Nano Omni 30B or Super VL 120B on the same key.
 4. Decides whether switching is allowed: global **Fallback** switch, overridden per chat by `/rescue hold`.
 5. **Fallback ON:** picks the next healthy model from the chat's order (its own `/rescue order` first, then the global `FALLBACKS` list, minus its `avoid` list), switches with `session.switchModel`, posts one short notice, and sends a Continue after 2 s.
    **Fallback OFF:** keeps the chat on its current model, retries it after the cooldown (up to 5 times, unless the chat has `retryForever: true` in `policies.json`, which keeps retrying every ~10 minutes indefinitely), and sends a help request to the rescue chat after 3 failed retries. The help request asks that chat to diagnose the real cause and put three choices to you: retry the same model, switch to one of the best available models, or keep waiting. It never moves the chat by itself while fallback is off.
@@ -15,30 +15,28 @@ It never reads, blocks or rewrites a prompt you type.
 
 ## Fallback order
 
-`FALLBACKS` in `core.ts`, checked live on 2026-12-21 (same NVIDIA key from this PC):
+`FALLBACKS` in `core.ts`, checked live on 2026-12-25 from this PC (both saved NVIDIA keys; "Reply with exactly OK" non-streaming, plus a tool-call probe):
 
-| # | Model | State on 2026-12-21 |
+| # | Model | State on 2026-12-25 |
 | --- | --- | --- |
-| 1 | `nvidia/qwen/qwen4-35b-a3b` | live, 1.4–1.5 s, tool calls OK |
-| 2 | `nvidia/nemotron-3.5-lightning-30b-a3b` | live, 1.5–2.6 s, tool calls OK |
-| 3 | `nvidia/thinkingmachines/inkling-2-small` | live, 1.4–22.8 s, tool calls OK |
-| 4 | `nvidia/thinkingmachines/inkling-2-mini` | live, 1.2–1.6 s, tool calls OK |
-| 5 | `nvidia/glm-5.3-flash` | hung past 45 s that evening; strong when healthy |
-| 6 | `nvidia/kimi-k3.1-pro` | HTTP 429 / hung past 45 s; strongest when healthy |
-| 7 | `opencode/deepseek-v4.1-flash-free` | "Free usage limit reached" that evening |
-| 8 | `opencode/nemotron-3.5-lightning-free` | "Free usage limit reached" that evening |
-| 9 | `openrouter/openrouter/free` | `free-models-per-day` reached; $0 balance, resets 00:00 UTC |
-| 10 | `agentrouter-deepseek/deepseek-v4.1-flash` | funded AgentRouter backstop, 3.9 s — the only non-free lane |
+| 1 | `nvidia/qwen/qwen4-35b-a3b` | live, 5.0 s reply, 8.4 s tool call OK |
+| 2 | `nvidia/nemotron-3.5-lightning-30b-a3b` | live, 2.2 s reply, 2.5 s tool call OK |
+| 3 | `nvidia/laguna-xs-2.1` | live, 0.4 s reply, 1.5 s tool call OK, fastest classifier |
+| 4 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` | live, 1.3 s reply, 2.8 s tool call OK |
+| 5 | `nvidia/nemotron-3.5-super-vl-120b-a12b` | live, 1.1 s reply, 1.8 s tool call OK |
+| 6 | `opencode/deepseek-v4.1-flash-free` | free lane; per-chat quota wall, 60 min cooldown doubling to 4 h |
+| 7 | `opencode/nemotron-3.5-lightning-free` | free lane; per-chat quota wall |
+| 8 | `openrouter/openrouter/free` | $0 balance; 50 free requests/day, resets 00:00 UTC |
+| 9 | `agentrouter-deepseek/deepseek-v4.1-flash` | funded AgentRouter backstop - the only non-free lane |
 
-Why this order changed on 2026-12-21:
+Dropped from the default order on 2026-12-25:
 
-- Live models come first, so a failing Kimi or GLM no longer sends every chat into the walled free lanes.
-- Kimi and GLM stay right below them: when healthy they are the strongest NVIDIA lanes, and any chat can put them first again with `/rescue order glm,kimi`.
-- Nemotron 3 Ultra 550B was removed: NVIDIA returned HTTP 404 (function not found) and it had already lost long plans. The `nemotron` short name still resolves so saved `avoid` rules keep working.
-- Mistral Large 4 was removed after reaching end-of-life on 2026-12-15. MiMo v2.6 Flash is out of the list too (it shares the walled OpenCode free quota) but `mimo` still resolves.
-- One AI free models were not added: they answered 403 "requires an active Verified Go membership" or 404. GitHub Copilot was not added: OpenCode's credential refresh times out and the token exchange returned 403.
+- `nvidia/kimi-k3.1-pro`, `nvidia/glm-5.3-flash`, `nvidia/minimax-m3.1-flash`, `nvidia/step-5-preview` and `nvidia/nemotron-3.5-bolt-e4b` gave no response headers within 45-60 s (non-streaming and streaming, on both saved NVIDIA keys). They are disabled in the model picker and out of the fallback order; their short names (`kimi`, `glm`) still resolve so saved `avoid`/`order` rules keep working.
+- `nvidia/thinkingmachines/inkling-2-small` timed out at 30 s and `nvidia/thinkingmachines/inkling-2-mini` returned HTTP 503 "content safety screening is temporarily unavailable" on 2026-12-25; both are disabled and out of the order, with short names kept.
+- `nvidia/nemotron-3-ultra-550b-a55b` still returns HTTP 404 (function not found for this account); `nvidia/mistral-large-4-1t-a52b` is EOL (HTTP 410). Both were already out; disabled in config now.
+- `nvidia/qwen/qwen4-35b-a3b` answered in 5.0 s and stays first; it is now pinned in the NVIDIA config so it no longer depends on auto-discovery.
 
-Short names for commands: `qwen`, `lightning`, `inkling`, `inkling-mini`, `glm`, `kimi`, `deepseek`, `lightning-free`, `nemotron`, `mimo`, `openrouter`, `agentrouter`.
+Short names for commands: `qwen`, `lightning`, `laguna`, `nano`, `supervl`, `inkling`, `inkling-mini`, `glm`, `kimi`, `deepseek`, `lightning-free`, `nemotron`, `mimo`, `openrouter`, `agentrouter`.
 
 ## Per-chat rules (`policies.json`)
 
@@ -105,7 +103,7 @@ Every switch saves immediately to `policies.json`. The pill shows **ON** (green)
 
 ## Tests
 
-`bun test engine.test.ts` - 52 tests, 199 assertions.
+`bun test engine.test.ts` - 52 tests, 206 assertions.
 
 Desktop button bundle: `gui-src` builds `gui-experimental.cjs` (Vite + Solid).
 

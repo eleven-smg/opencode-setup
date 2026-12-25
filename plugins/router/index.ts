@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { assign, CATEGORIES, CLASSIFIERS, CATEGORY_NAMES, UNCENSORED, fmt } from "./models"
 import type { Ref } from "./models"
 import { RouterRpc } from "./rpc"
+import { CLASSIFIER_MARKER, parsePlan } from "./structured"
 
 const INSTRUCTIONS = [
   "Router mode is ON for this chat.",
@@ -100,7 +101,7 @@ export default Plugin.define({
       }
 
       const parsed = parseRef(arg)
-      if (!parsed) return "Use provider/model, for example nvidia/glm-5.3-flash."
+      if (!parsed) return "Use provider/model, for example nvidia/laguna-xs-2.1."
       if (parsed.providerID.startsWith("agentrouter")) {
         return "AgentRouter is never used by the router. Pick an nvidia, opencode or oneai model."
       }
@@ -165,18 +166,9 @@ export default Plugin.define({
       },
     })
 
-    function parseJson(text: string): any {
-      let body = String(text || "").trim()
-      body = body.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim()
-      const start = body.indexOf("{")
-      const end = body.lastIndexOf("}")
-      if (start >= 0 && end > start) body = body.slice(start, end + 1)
-      return JSON.parse(body)
-    }
-
     function buildPrompt(task: string) {
       return [
-        "You are a task router. Decompose the user's request into issues a capable model can execute.",
+        CLASSIFIER_MARKER + " Decompose the user's request into issues a capable model can execute.",
         "",
         "Rules:",
         "- Each issue must be a separate, self-contained job with a precise instruction.",
@@ -185,8 +177,9 @@ export default Plugin.define({
         "  actual work: factual, technical or creative steps that each stand alone and can be",
         "  described plainly. Most pieces are ordinary work - give them their own category and",
         '  "sensitive": false so a normal capable model does them.',
+        '- "pieces" is REQUIRED on every issue and must be an array. Use [] when the issue is not split.',
         '- Use "pieces" only when an issue cannot be done as one job; put the smaller standalone jobs there.',
-        '- Give every piece its own "category" and "sensitive" flag. Mark a piece sensitive ONLY when it',
+        '- Give every piece its own "title", "category", "detail" and "sensitive" flag. Mark a piece sensitive ONLY when it',
         "  is inherently refusal-prone even after splitting. Never mark a whole multi-part request",
         "  sensitive when only one part is the problem.",
         "- Categories: " + CATEGORY_NAMES.join(", ") + ".",
@@ -197,7 +190,10 @@ export default Plugin.define({
         "- writing = prose, docs, copy.",
         "- quick = trivial edits, tiny lookups, one-liners.",
         "- detail = a precise, standalone instruction the worker can execute.",
-        "- Reply with JSON only, no prose, no code fences:",
+        "- Reply with one JSON object that matches the router_plan schema exactly.",
+        '- The top-level object has ONLY "issues": an array of issue objects.',
+        '- Every issue has ALL of: "title" (string), "category" (one of the categories above), "detail" (string), "sensitive" (boolean), "pieces" (array).',
+        "- No prose, no code fences, no extra fields, nothing before or after the JSON.",
         '{"issues":[{"title":"...","category":"coding","detail":"...","sensitive":false,"pieces":[]}]}',
         '- A piece has the same fields: {"title":"...","category":"coding","detail":"...","sensitive":false}',
         "",
@@ -208,27 +204,33 @@ export default Plugin.define({
       ].join("\n")
     }
 
+    // Stateless generation: no session history, so the classifier never sees
+    // the chat. OpenCode's stateless generator takes only model and prompt (no
+    // response_format option), so the prompt spells out the schema and
+    // parsePlan below rejects anything that does not match it exactly.
+    async function generateClassifier(ref: Ref, prompt: string): Promise<string> {
+      const model = { providerID: ref.providerID, id: ref.id }
+      const generated = ctx.experimental?.generate ?? ctx.generate
+      const result = await generated.text({ model, prompt })
+      return typeof result === "string" ? result : String(result?.text ?? "")
+    }
+
     async function classify(task: string, sessionID?: string): Promise<any> {
       const prompt = buildPrompt(task)
-      const generated = ctx.experimental?.generate ?? ctx.generate
       const chain = sessionID ? await classifierChain(sessionID) : CLASSIFIERS
       let lastError = ""
 
       for (const ref of chain) {
         try {
-          const result = await generated.text({
-            model: { providerID: ref.providerID, id: ref.id },
-            prompt,
-          })
-          const text = typeof result === "string" ? result : String(result?.text ?? "")
-          if (!text.trim()) throw new Error("empty reply")
-          return parseJson(text)
+          const text = await generateClassifier(ref, prompt)
+          return parsePlan(text)
         } catch (error: any) {
-          lastError = fmt(ref) + ": " + String(error?.message ?? error)
+          const reason = fmt(ref) + ": " + String(error?.message ?? error)
+          lastError = lastError ? lastError + "; " + reason : reason
         }
       }
 
-      throw new Error("no classifier model answered. Last error: " + lastError)
+      throw new Error("no classifier model answered. " + lastError)
     }
 
     async function plan(task: string, speed: boolean, sessionID?: string) {
@@ -462,7 +464,7 @@ export default Plugin.define({
               enum: ["status", "set", "auto"],
               description: "status shows it, set locks one model, auto restores the default chain",
             },
-            model: { type: "string", description: "provider/model, for example nvidia/glm-5.3-flash" },
+            model: { type: "string", description: "provider/model, for example nvidia/laguna-xs-2.1" },
           },
           required: ["action"],
           additionalProperties: false,

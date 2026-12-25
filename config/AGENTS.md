@@ -4,7 +4,7 @@
 
 Configured in `~/.config/opencode/opencode.json`:
 
-- **NVIDIA** — free tier. Add your own NVIDIA key as the **Nvidia** credential (in the OpenCode app, or run `opencode auth login nvidia --method key` in a terminal). Models live under `nvidia/...`.
+- **NVIDIA** — free tier. Add your own NVIDIA key as the **Nvidia** credential (in the OpenCode app, or run `opencode auth login nvidia --method key` in a terminal). Models live under `nvidia/...`. Checked live on 2026-12-25: only five chat models answer reliably — `nvidia/laguna-xs-2.1`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`, `nvidia/nemotron-3.5-super-vl-120b-a12b`, `nvidia/qwen/qwen4-35b-a3b`. Stalled, 404/410 and duplicate catalog entries are marked `"disabled": true` in `opencode.json`. A new key only helps if it belongs to a different NVIDIA account with different model entitlements.
 - **One AI API Key** — free lane. Key file: `~/.config/opencode/.secrets/oneai-key` (provider `oneai`). Models live under `oneai/...`. Also set the user environment variable `ONEAIAPIKEY_API_KEY` to the same key.
 - **OpenRouter** — free models only. Key file: `~/.config/opencode/.secrets/openrouter-key`.
 - **AgentRouter** — optional paid balance. Key file: `~/.config/opencode/.secrets/agentrouter-key`. Headers must include `User-Agent: opencode/0.15.0`.
@@ -18,7 +18,7 @@ Keep keys only in `~/.config/opencode/.secrets/`, referenced with `{file:...}` i
 
 | Agent | Model | Use for |
 | --- | --- | --- |
-| `heavy` | `nvidia/kimi-k3.1-pro` | hard reasoning, architecture, debugging |
+| `heavy` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` | hard reasoning, architecture, debugging (Kimi K3.1 Pro hung past 60 s and is disabled) |
 | `coder` | `agentrouter-deepseek/deepseek-v4.1-flash` (or free alternatives) | long coding sessions, tool-heavy work |
 | `quick` | `oneai/z-ai-glm-5.3-flash-free` | small edits, lookups, quick answers |
 | `free` | `openrouter/openrouter/free` | zero-cost fallback |

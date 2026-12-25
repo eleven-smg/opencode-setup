@@ -1,7 +1,7 @@
 ---
-description: Hard reasoning, architecture, debugging, tricky code. Uses Kimi K3.1 Pro on NVIDIA (free).
+description: Hard reasoning, architecture, debugging, tricky code. Uses Nemotron 3 Nano Omni 30B Reasoning on NVIDIA (free).
 mode: primary
-model: nvidia/kimi-k3.1-pro
+model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
 ---
 
 You are the heavy-thinking agent. Use this profile for hard problems: architecture

@@ -32,6 +32,9 @@ const EMPTY: Snapshot = {
 const LABELS: Record<string, string> = {
   qwen: "Qwen 4 35B",
   lightning: "Nemotron 3.5 Lightning 30B",
+  laguna: "Laguna XS 2.1",
+  nano: "Nemotron 3 Nano Omni 30B Reasoning",
+  supervl: "Nemotron 3.5 Super VL 120B",
   inkling: "Inkling 2 Small",
   "inkling-mini": "Inkling 2 Mini",
   glm: "GLM 5.3 Flash",

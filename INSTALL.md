@@ -99,7 +99,7 @@ Quit OpenCode completely (all windows and the tray icon), then open it again. Op
 - A **Router** pill is in the header, and the **Queue** button is next to the send arrow.
 - A **Rescue: ON** pill is in the header; click it to see the switches and pickers.
 - A **microphone** button is next to the send arrow (if Hex is installed).
-- `/models` lists `nvidia/...`, `oneai/...` and the other providers.
+- `/models` lists `nvidia/...` (the five working chat models: Laguna XS 2.1, Nemotron 3.5 Lightning 30B, Nemotron 3 Nano Omni 30B Reasoning, Nemotron 3.5 Super VL 120B, Qwen 4 35B), `oneai/...` and the other providers.
 - If you installed the tunnel, launch with the **OpenCode (Tunnel)** desktop shortcut and verify with `opencode-tunnel -Check`.
 
 ## If something is missing
@@ -108,6 +108,7 @@ Quit OpenCode completely (all windows and the tray icon), then open it again. Op
 | --- | --- |
 | Pills or microphone button do not appear | Close and reopen OpenCode. Make sure the plugin folders exist under `%USERPROFILE%\.config\opencode\plugins\`. |
 | NVIDIA models fail with 401/403 | Re-run `scripts\login-nvidia.cmd` (key missing/invalid or expired) or add Nvidia in the app. |
+| An NVIDIA model I picked hangs or returns 404 | Checked 2026-12-25: Kimi K3.1 Pro, GLM 5.3 Flash, MiniMax M3.1 Flash, Step 5 Preview and Nemotron 3.5 Bolt E4B gave no response in 45–60 s; Nemotron 3 Ultra 550B returned 404 on the test account; many old entries return 404 or 410. They are shipped disabled. Use one of the five working models listed in README.md; remove `"disabled": true` on an entry in `opencode.json` only if you want to re-test it. |
 | `oneai/...` models fail | Make sure `.secrets\oneai-key` has the key and the user env var `ONEAIAPIKEY_API_KEY` is set; reopen OpenCode. |
 | No Browse tools | Check `%USERPROFILE%\.local\bin\browse.exe` exists and the Chrome extension is installed. Re-run `irm https://opencode.ai/browse/install.ps1 \| iex`. |
 | No REA tools | Check `%USERPROFILE%\.local\node24\node.exe` and `...\node_modules\rea-agents\scripts\rea.mjs` exist. Start a new chat (tool list is captured at session start). |

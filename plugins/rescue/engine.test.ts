@@ -23,7 +23,9 @@ function available() {
       enabled: true,
       capabilities: { tools: true },
     })),
-    // NVIDIA lists Kimi under a second local id for the same upstream model.
+    // Kimi is out of the default order but still installed under two local ids
+    // for the same upstream model; keep both so alias folding is exercised.
+    { providerID: "nvidia", id: "kimi-k3.1-pro", modelID: "moonshotai/kimi-k3.1-pro", enabled: true },
     { providerID: "nvidia", id: "moonshotai/kimi-k3.1-pro", modelID: "moonshotai/kimi-k3.1-pro", enabled: true },
   ]
 }
@@ -432,7 +434,7 @@ describe("rescue engine", () => {
         f.shared.models.set(fmt(ref), now + 3 * 60_000)
       }
     }
-    f.shared.lastFailures.set("nvidia/glm-5.3-flash", { at: now - 60_000, streak: 1 })
+    f.shared.lastFailures.set("nvidia/laguna-xs-2.1", { at: now - 60_000, streak: 1 })
     chat(f, "ses_last", { providerID: "nvidia", id: "kimi-k3.1-pro" })
     await f.engine.onEvent(
       failed("last", "ses_last", { type: "provider.transport", message: "Timed out waiting for response headers" }),
@@ -643,24 +645,29 @@ describe("rescue engine", () => {
     expect(FALLBACKS.some((ref) => fmt(ref) === "nvidia/nemotron-3-ultra-550b-a55b")).toBe(false)
   })
 
-  test("live NVIDIA models sit ahead of Kimi/GLM and the walled lanes sit last", () => {
+  test("live NVIDIA models come first, slow/dead NVIDIA models are out, walled lanes sit last", () => {
     expect(FALLBACKS.map(fmt)).toEqual([
       "nvidia/qwen/qwen4-35b-a3b",
       "nvidia/nemotron-3.5-lightning-30b-a3b",
-      "nvidia/thinkingmachines/inkling-2-small",
-      "nvidia/thinkingmachines/inkling-2-mini",
-      "nvidia/glm-5.3-flash",
-      "nvidia/kimi-k3.1-pro",
+      "nvidia/laguna-xs-2.1",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "nvidia/nemotron-3.5-super-vl-120b-a12b",
       "opencode/deepseek-v4.1-flash-free",
       "opencode/nemotron-3.5-lightning-free",
       "openrouter/openrouter/free",
       "agentrouter-deepseek/deepseek-v4.1-flash",
     ])
+    for (const dead of ["nvidia/kimi-k3.1-pro", "nvidia/glm-5.3-flash", "nvidia/thinkingmachines/inkling-2-small", "nvidia/thinkingmachines/inkling-2-mini"]) {
+      expect(FALLBACKS.map(fmt)).not.toContain(dead)
+    }
   })
 
   test("short names resolve to the intended fallback models", () => {
     expect(fmt(resolveRef("qwen")!)).toBe("nvidia/qwen/qwen4-35b-a3b")
     expect(fmt(resolveRef("lightning")!)).toBe("nvidia/nemotron-3.5-lightning-30b-a3b")
+    expect(fmt(resolveRef("laguna")!)).toBe("nvidia/laguna-xs-2.1")
+    expect(fmt(resolveRef("nano")!)).toBe("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
+    expect(fmt(resolveRef("supervl")!)).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b")
     expect(fmt(resolveRef("inkling")!)).toBe("nvidia/thinkingmachines/inkling-2-small")
     expect(fmt(resolveRef("inkling-mini")!)).toBe("nvidia/thinkingmachines/inkling-2-mini")
     expect(fmt(resolveRef("kimi")!)).toBe("nvidia/kimi-k3.1-pro")
